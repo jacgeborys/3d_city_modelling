@@ -29,6 +29,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `onz_planes.py` (186) Fit the WFC west wall and register three observed Q22 facets on the survey shell. imports -> onz_prepare, rondo1_fit
 - `onz_prepare.py` (211) Prepare measured ONZ solids and mutually exclusive surface regions. imports -> road_tiles · used by <- onz_planes, rondo1_fit
 - `onz_profiles.py` (211) Apply repeatable window geometry to reviewed walls in the district survey. imports -> facade_instances · used by <- facade_batch
+- `onz_pzu.py` PZU Tower (al. Jana Pawla II 24) builder: drum, slab, loggia, podium, crown, from PZU_fit.json. imports -> onz_landmarks, onz_q22 · used by <- onz_context_render
+- `onz_pzu_fit.py` Offline LiDAR fit for the PZU Tower (QGIS Python; crops LAZ via PDAL, BDOT 99279 footprint).
 - `onz_q22.py` (443) Architectural still study. imports -> blender_common · used by <- onz_context_render, onz_landmarks, onz_twarda4
 - `onz_q22_refs.py` (94) Reproduce the Q22 office references and fit the south podium, entirely offline. · used by <- onz_tower_fit
 - `onz_register.py` (106) Calibrate Warsaw Obliview exports against the local 2025 orthophoto and heights. · used by <- onz_atlas, onz_review
