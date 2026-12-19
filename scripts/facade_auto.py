@@ -26,6 +26,7 @@ C, N = 40075016.68557849, 2**21*256
 DIRS = {"N": (0, 1), "E": (1, 0), "S": (0, -1), "W": (-1, 0)}
 RES = .07          # rectified wall raster, metres per pixel
 DEBUG = None
+REASONS = {} if __import__('os').environ.get('FACADE_REASONS') else None   # per-view failure tally
 S_PRIOR = 1.05     # oblique displacement per metre of height (PZU drum fits gave 1.03-1.12 at 90 m)
 PREP = json.loads((W/"prep.json").read_text())
 DSM = np.load(W/"dsm_050.npy")
@@ -314,7 +315,8 @@ def measure(rect, vis, floors, height):
         pp = .7*pp+.3*(nb_-bounds[-1])
         bounds.append(nb_)
     nb = int(round(pitch/RES))
-    if len(bounds) < 4:
+    if len(bounds) < 3:      # two tracked floors at least (low 3-4 storey buildings rarely give three)
+        if REASONS is not None: REASONS["few_lines"] = REASONS.get("few_lines", 0)+1
         return None
     floors_img = []
     for f0, f1 in zip(bounds, bounds[1:]):
@@ -601,9 +603,11 @@ def run(tag, fids):
                     rect, vis = rectify(k, cal, a, c, b["ground"], H)
                     meas = measure(rect, vis, b["floors"], H)
                     if meas is None or meas["visible"] < .25:
+                        if REASONS is not None and meas is not None: REASONS["hidden"] = REASONS.get("hidden", 0)+1
                         continue
                     ops = openings(meas)
                     if ops is None:
+                        if REASONS is not None: REASONS["no_openings"] = REASONS.get("no_openings", 0)+1
                         continue
                     q = ops["score"]*min(1, meas["visible"]/.6)*min(1, L/15)
                     if best is None or q > best["quality"]:
@@ -635,6 +639,8 @@ def run(tag, fids):
                 S = np.nan_to_num((S-np.nanpercentile(S, 2))/(np.nanpercentile(S, 98)-np.nanpercentile(S, 2)+1e-6), nan=.5)
                 Image.fromarray(bst["rect"]).save(D/f"facade_auto_{tag}_debug_rect.jpg")
                 Image.fromarray(np.uint8(np.clip(S, 0, 1)*255)).resize((S.shape[1]*2, S.shape[0]*6)).save(D/f"facade_auto_{tag}_debug_strip.png")
+    if REASONS is not None:
+        print("failure reasons per wall view", REASONS, flush=True)
     (D/f"facade_auto_{tag}.json").write_text(json.dumps(dict(calibration=cals, buildings=result), indent=1))
     make_sheet(tag, sheet)
 

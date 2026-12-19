@@ -80,6 +80,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `facade_auto_prep.py` QGIS Python, once: merged 0.5 m DSM and local->WebMercator fit for facade_auto.
 - `facade_auto_dsm.py` QGIS Python: per-sheet 0.5 m DSM rasters with QGIS pdal.exe for facade_auto_prep.
 - `facade_auto_select.py` Blender on Warsaw_PZU.blend: buildings the auto facades may replace (3+ storeys, not reviewed or hand-built).
+- `facade_towers.py` Towers over 90 m: LiDAR top along each BDOT wall for the curtain-wall overlay (onz_facade_auto towers key). imports -> facade_auto
 - `facade_auto_batch.py` Spatial chunks of facade_auto.py with a RAM-sized worker pool, resumable, merged JSON.
 - `facade_batch.py` (263) Batch reviewed facades in a packed scene, using a local JSON manifest. imports -> facade_instances, onz_crowns, onz_district, onz_parking, onz_profiles, rondo1_round, roof_plant, slab_facades
 - `facade_common.py` (91) Shared facade helpers (system Python): walls from slices, oblique-set choice, rectified facade extraction. · used by <- facade_model, facade_windows

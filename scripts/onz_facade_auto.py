@@ -14,6 +14,7 @@ from onz_q22 import Wall, Z, surface
 from onz_landmarks import Parts
 from onz_pzu import inside, CONTEXT
 import bmesh
+import numpy as np
 
 DEPTH = {1: -.12, 2: -.55, 3: .18}
 
@@ -289,8 +290,9 @@ def replace_context(scene, rings):
 
 def build(scene, folder, settings):
     data = json.loads((folder/settings["file"]).read_text())
-    # Buildings with no measured wall keep their context model.
-    data["buildings"] = [b for b in data["buildings"] if b.get("reference_wall") is not None]
+    # Buildings with no measured wall borrow a neighbour's reference (settings "borrow"), else keep their context model.
+    n_borrowed = borrow_references(data["buildings"]) if settings.get("borrow") else 0
+    data["buildings"] = [b for b in data["buildings"] if b.get("reference_wall") is not None or b.get("borrowed_ref")]
     group = bpy.data.collections.new("Auto facades")
     scene.collection.children.link(group)
     total_faces = total_lites = 0
@@ -299,8 +301,8 @@ def build(scene, folder, settings):
     for b in data["buildings"]:
         walls = b["walls"]
         good = [w for w in walls if w.get("score", 0) > .35 and w.get("classes")]
-        ref = next((w for w in walls if w["index"] == b["reference_wall"]), None)
-        rgb = [sum(w["colour"][i] for w in good)/len(good) for i in range(3)] if good else [.45, .43, .4]
+        ref = next((w for w in walls if w["index"] == b["reference_wall"]), None) or b.get("borrowed_ref")
+        rgb = [sum(w["colour"][i] for w in good)/len(good) for i in range(3)] if good else b.get("borrowed_colour", [.45, .43, .4])
         tone = tones(walls, rgb)
         m = mats(b["fid"], rgb)
         for i, c in tone.items():
@@ -355,6 +357,8 @@ def build(scene, folder, settings):
                           "ground floors without a visible band; 0.45 m parapet; roof structure boxes are DSM blobs squared to the main axis.")
         ob["fid"] = b["fid"]
         ob["measured walls"] = len(good)
+        if b.get("borrowed_from"):
+            ob["borrowed reference from"] = b["borrowed_from"]
         total_faces += len(ob.data.polygons)
         total_lites += s.count
         print("Auto facade", b["fid"], "walls", len(good), "/", len(walls), "floors", floors, "pitch %.2f" % pitch,
@@ -364,13 +368,94 @@ def build(scene, folder, settings):
     scene["Auto facade buildings"] = len(built)
     scene["Auto facade faces"] = total_faces
     scene["Auto facade replaced context faces"] = removed
-    print("Auto facades", len(built), "buildings,", n_far, "far LOD,", len(failed), "skipped,", total_faces, "faces,", total_lites, "lites, removed", removed, flush=True)
+    scene["Auto facade borrowed"] = n_borrowed
+    print("Auto facades", len(built), "buildings,", n_borrowed, "borrowed,", n_far, "far LOD,", len(failed), "skipped,", total_faces, "faces,", total_lites, "lites, removed", removed, flush=True)
+    if settings.get("towers"):
+        build_towers(scene, folder, settings["towers"])
     verify(scene)
 
 
+TOWER_TINTS = (((.10, .13, .16), (.62, .64, .66)), ((.08, .10, .12), (.30, .31, .32)),
+               ((.12, .15, .17), (.75, .76, .76)), ((.11, .12, .12), (.45, .40, .33)))
+
+
+def build_towers(scene, folder, settings):
+    """Curtain-wall overlay on context towers (facade_towers.py): mullions every ~1.5 m and floor spandrel bands,
+    each clipped to the LiDAR top measured along its wall, so stepped and sloped crowns keep their silhouette.
+    The context mesh stays as the glass behind. Spacing, depths and tints are inferred."""
+    data = json.loads((folder/settings["file"]).read_text())
+    group = bpy.data.collections["Auto facades"] if "Auto facades" in bpy.data.collections else bpy.data.collections.new("Auto facades")
+    if group.name not in scene.collection.children:
+        scene.collection.children.link(group)
+    total = 0
+    for t in data["towers"]:
+        rng = Random(t["fid"])
+        glass, frame = TOWER_TINTS[t["fid"] % len(TOWER_TINTS)]
+        s = Parts({"frame": _mat("tower frame", frame, .35, .8), "spandrel": _mat("tower spandrel", [v*.8 for v in glass], .12, .6)}, group)
+        g, pitch = t["ground"], t["pitch"]
+        lobby = g+max(5.0, 1.6*pitch)
+        for wd in t["walls"]:
+            w = Wall(s, Vector((*wd["a"], 0)), Vector((*wd["b"], 0)))
+            S, Zt = wd["s"], wd["z"]
+            if w.w < 3:
+                continue
+            n = max(1, round(w.w/1.5))
+            for i in range(n+1):
+                x = w.w*i/n
+                top = float(np.interp(x, S, Zt))-.3
+                if top > g+3:
+                    w.bar("frame", x, x, g+.2, top, .1, .09 if i % 4 else .16, .16)
+            z = lobby
+            while z < t["top"]-1:
+                runs, x0 = [], None
+                for x, zt in zip(S, Zt):        # wall stretches whose crown is above this band
+                    if zt > z+.9 and x0 is None:
+                        x0 = x
+                    if zt <= z+.9 and x0 is not None:
+                        runs.append((x0, x)); x0 = None
+                if x0 is not None:
+                    runs.append((x0, S[-1]))
+                for a_, b_ in runs:
+                    if b_-a_ > .5:
+                        w.panel("spandrel", a_, b_, z, z+.75, .06)
+                z += pitch
+        ob = s.commit(f"Auto tower | {t['fid']}", "facade_towers.py: BDOT10k walls, 2025 LiDAR top along each wall, BDOT storeys.")
+        ob["inferred"] = "Mullion spacing 1.5 m, spandrel bands per storey, depths and tints; context tower mesh kept as the glass."
+        ob["fid"] = t["fid"]
+        total += len(ob.data.polygons)
+        print("Auto tower", t["fid"], "floors", t["floors"], "pitch %.2f" % pitch, "faces", len(ob.data.polygons), flush=True)
+    scene["Auto tower overlays"] = len(data["towers"])
+    scene["Auto tower faces"] = total
+    print("Auto towers", len(data["towers"]), "faces", total, flush=True)
+
+
+def borrow_references(buildings):
+    """Buildings with no measured wall (mostly 3-4 storey courtyard wings hidden from every oblique) borrow the
+    reference wall and colour of the nearest measured building with a similar storey count. Inferred."""
+    donors = [b for b in buildings if b.get("reference_wall") is not None]
+    cen = lambda b: (sum(p[0] for p in b["ring"])/len(b["ring"]), sum(p[1] for p in b["ring"])/len(b["ring"]))
+    dc = [(cen(b), b) for b in donors]
+    n = 0
+    for b in buildings:
+        if b.get("reference_wall") is not None or b["roof"]-b["ground"] < 6 or not donors:
+            continue
+        c = cen(b)
+        near = sorted(dc, key=lambda e: math.dist(c, e[0])+40*abs(e[1]["floors"]-b["floors"]))[0][1]
+        ref = next(w for w in near["walls"] if w["index"] == near["reference_wall"])
+        good = [w for w in near["walls"] if w.get("score", 0) > .35 and w.get("classes")]
+        b["borrowed_ref"] = dict(ref, index=-1)
+        b["borrowed_from"] = near["fid"]
+        b["borrowed_colour"] = [sum(w["colour"][i] for w in good)/len(good) for i in range(3)]
+        n += 1
+    return n
+
+
 def verify(scene):
-    obs = [o for o in bpy.data.collections["Auto facades"].objects]
+    obs = [o for o in bpy.data.collections["Auto facades"].objects if o.name.startswith("Auto facade |")]
     assert len(obs) == scene["Auto facade buildings"] > 0
+    towers = [o for o in bpy.data.collections["Auto facades"].objects if o.name.startswith("Auto tower |")]
+    assert len(towers) == scene.get("Auto tower overlays", 0)
+    assert sum(len(o.data.polygons) for o in towers) == scene.get("Auto tower faces", 0)
     assert sum(len(o.data.polygons) for o in obs) == scene["Auto facade faces"]
     assert all(not o.data.validate() and not o.hide_render for o in obs)
     print("Verified auto facades", len(obs), "buildings,", scene["Auto facade faces"], "faces", flush=True)
