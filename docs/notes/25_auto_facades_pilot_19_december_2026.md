@@ -60,3 +60,4 @@ Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Rende
 - facade_auto_batch.py city2: 45 min, 1202 buildings measured, 903 with a reference wall, 16 towers over 90 m skipped.
 - Builder: materials shared and quantised (1777 instead of ~15k), FlatWall far LOD (one backing panel, flat openings) beyond 380 m of (0,420). Empty-scene build: 903 buildings, 1.31 M faces, 43 s, ~1 GB.
 - Full-scene render blocked by RAM: the base scene plus render needs ~3 GB on top, and with ~6 GB free (Chrome 3.2 GB, Slack 1.1 GB open) onz_run's 4 GiB guard stops Blender. Manifest ready: Warsaw_auto_city2b_manifest.json (views city_overview, auto_overview, auto_north).
+- Final: Warsaw_auto_city_v2.blend (159 MB) and renders Warsaw_auto_city_v2_{city_overview,auto_overview,auto_north,auto_west}.png, 1080p, 4096 textures, 170 s, verify exit 0, minimum free 5.4 GiB with other apps closed. onz_run.py now reads ONZ_MIN_FREE_GIB (default 4.1) for unattended runs.

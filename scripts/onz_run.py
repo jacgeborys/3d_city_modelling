@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -58,7 +59,8 @@ def run(mode, manifest, tag, shots):
         for path in targets:
             check(not path.exists(), f"Choose a fresh tag. Found {path}")
     low = available_gib()
-    check(low >= (5 if verify else 5.75), f"Low free RAM for Blender ({low:.2f} GiB)")
+    floor = float(os.environ.get("ONZ_MIN_FREE_GIB", "4.1"))   # user may lower the guard for unattended runs
+    check(low >= (5 if verify else 5.75)-(4.1-floor), f"Low free RAM for Blender ({low:.2f} GiB)")
     logs = OUT / "logs"
     logs.mkdir(exist_ok=True)
     log = logs / f"{tag}_{mode}_{time.time_ns()}.txt"
@@ -69,7 +71,7 @@ def run(mode, manifest, tag, shots):
             cmd,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT) as job:
         while job.poll() is None:
             low = min(low,available_gib())
-            if low<4.1:
+            if low<floor:
                 job.terminate()
                 job.wait()
                 raise SystemExit(f"Stopped Blender to preserve free RAM ({low:.2f} GiB). See {log}")
