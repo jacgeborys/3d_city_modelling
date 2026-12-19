@@ -8,7 +8,7 @@
 
 ## Work loop
 - Before each batch or retry, identify the decision and reuse existing evidence. Check context usage if available. When space is tight, finish the checkpoint before switching tasks.
-- Search symbols, then read one short excerpt once. Filter locally to decisions, counts and outliers. Aim for 200 tokens per routine result. Expand for diagnosis. Never print raw arrays, base64 or entire reports.
+- Find scripts in scripts/INDEX.md (purpose + local imports), dated notes in docs/notes/. Search symbols, then read one short excerpt once. Filter locally to decisions, counts and outliers. Aim for 200 tokens per routine result. Expand for diagnosis. Never print raw arrays, base64 or entire reports.
 - Reuse scripts/onz_run.py for facade batches (usage in README). Log Blender to output/logs/, wait, report exit, elapsed time, counts and paths once. Show only relevant errors.
 - Reuse controls. Preview changed views only. Start with one small sheet or paired crops. Inspect larger crops only for unresolved details. Keep source and final resolution intact.
 - Refresh the short README handoff at milestones. Keep details in reports. If recommending `/compact`, put it last and stop.

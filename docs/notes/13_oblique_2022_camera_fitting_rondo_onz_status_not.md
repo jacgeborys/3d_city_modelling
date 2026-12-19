@@ -1,0 +1,4 @@
+# Oblique 2022 camera fitting (Rondo ONZ) - status: NOT solved
+Tried: hand GCPs (roundabout island, Q22 roof tip) -> inconsistent; SIFT photo<->warped ortho -> too few inliers; DE search on LiDAR-splat vs photo band-pass NCC (obl_fit.py) -> score ~-0.02..-0.06 (no real match), overlay wrong scale. Photo E heading deduced from shadows ~ESE (camera WNW of scene), but photo scale/vertical stretch look inconsistent with a plain pinhole (export may be resampled/stretched). `pose_E.json` currently holds a bad fit - do not use.
+Idea not yet done: per-facade homography (4 photo corners of a tower face -> flat texture on the LiDAR wall), no camera needed; or obtain raw frames + camera params from BGiK (request_BGiK_oblique_frames_PL.md).
+Tools: obl_crop.py, ortho_crop.py, obl_pose.py, obl_overlay.py, obl_wire.py, obl_sift.py, obl_fit.py (+ obl_fit_cfg.json, obl_gcps.json).

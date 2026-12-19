@@ -1,0 +1,131 @@
+# scripts index
+Generated from module docstrings and local imports. Scripts import each other by bare name, so keep them in this folder.
+Columns: lines, purpose (first docstring sentence), imports -> local modules it uses, used by <- local modules that import it.
+Regenerate after adding scripts (docs generator lives outside the repo; ask Claude).
+
+## Current ONZ / Warsaw Central scene (onz_run -> onz_context_render / facade_batch)
+
+- `onz_amber.py` (182) Optional afternoon still. imports -> onz_blocks, onz_context_data · used by <- onz_context_render
+- `onz_area.py` (68) Render stills from the packed ONZ East study, without resaving the scene.
+- `onz_area_tiles.py` (197) Plan or resume Warsaw z21 oblique imagery. imports -> onz_zoom
+- `onz_atlas.py` (149) Rectify walls from full-resolution Warsaw / MGGP AERO exports. imports -> onz_register · used by <- onz_window_tiles
+- `onz_blocks.py` (163) Batch inferred windows and roof details for the Warsaw context footprints. · used by <- onz_amber, onz_context_render, onz_day_palace, onz_relief
+- `onz_context_data.py` (224) Prepare local Warsaw imagery, terrain and building footprints for an ONZ still. imports -> onz_run, road_tiles · used by <- onz_amber, onz_repeat
+- `onz_context_render.py` (486) Extend the saved ONZ survey scene with local aerial and BDOT10k context. imports -> onz_amber, onz_blocks, onz_day_cars, onz_day_palace, onz_landmarks, onz_palace, onz_q22, onz_relief, onz_twarda4, praga_trees, slab_facades, warsaw_tiles
+- `onz_corners.py` (182) Local photo registration experiment for ONZ_pair_v3.
+- `onz_crowns.py` (148) Rebuild three rough ONZ survey tips using the local LiDAR shaft returns. · used by <- facade_batch, roof_plant
+- `onz_day_cars.py` (46) Positions from Warsaw_day_streets.jpg. imports -> blender_cars · used by <- onz_context_render
+- `onz_day_palace.py` (54) Local coordinates in the Palace frame. imports -> onz_blocks · used by <- onz_context_render
+- `onz_day_trees.py` (64) Estimate crowns from local class 5 returns.
+- `onz_district.py` (80) Apply a calibrated district atlas to the unmodelled survey walls only. · used by <- facade_batch
+- `onz_east_rows.py` (88) Recover split sides from paired ends and fit alternating pier positions. imports -> onz_slabs
+- `onz_families.py` (144) Find repeats of one reviewed paired-balcony end and group its neighbouring walls. imports -> onz_slabs
+- `onz_glass.py` (104) Match survey edges once, then texture only the selected wall panels. imports -> rondo1_study · used by <- onz_study
+- `onz_landmarks.py` (569) Spektrum, WFC and SKYSAWA, rebuilt on a copy of the Q22 September still. imports -> onz_q22 · used by <- onz_context_render, onz_twarda4
+- `onz_palace.py` (95) Aerial Palace silhouette fitted to the 2025 Warsaw_Centre_palace point crop. · used by <- onz_context_render
+- `onz_panel_grid.py` (154) Fit a staggered three-light panel family to the rectified Warsaw E z21 crops. imports -> onz_windows · used by <- onz_window_tiles
+- `onz_panel_west.py` (77) Fit reviewed panel families using the opposite wall's surveyed floor grid. imports -> onz_slabs
+- `onz_parking.py` (133) Shared Praga vehicle meshes on surveyed ONZ terrain, with camera-driven detail. imports -> praga_vehicles, roof_plant · used by <- facade_batch
+- `onz_planes.py` (186) Fit the WFC west wall and register three observed Q22 facets on the survey shell. imports -> onz_prepare, rondo1_fit
+- `onz_prepare.py` (211) Prepare measured ONZ solids and mutually exclusive surface regions. imports -> road_tiles · used by <- onz_planes, rondo1_fit
+- `onz_profiles.py` (211) Apply repeatable window geometry to reviewed walls in the district survey. imports -> facade_instances · used by <- facade_batch
+- `onz_q22.py` (443) Architectural still study. imports -> blender_common · used by <- onz_context_render, onz_landmarks, onz_twarda4
+- `onz_q22_refs.py` (94) Reproduce the Q22 office references and fit the south podium, entirely offline. · used by <- onz_tower_fit
+- `onz_register.py` (106) Calibrate Warsaw Obliview exports against the local 2025 orthophoto and heights. · used by <- onz_atlas, onz_review
+- `onz_relief.py` (131) Inferred facade details in BDOT edge coordinates, optional daylight variant. imports -> onz_blocks · used by <- onz_context_render
+- `onz_repeat.py` (151) Shortlist nearby, similarly sized apartment buildings for visual review. imports -> onz_context_data
+- `onz_review.py` (83) Generate a portable visual shortlist and survey-wall ledger for ONZ_district. imports -> onz_register
+- `onz_run.py` (119) Short local commands for the Warsaw facade batch and review stills. · used by <- onz_context_data
+- `onz_slabs.py` (240) Screen a local LiDAR crop for long slabs. · used by <- onz_east_rows, onz_families, onz_panel_west
+- `onz_study.py` (244) Blender 5.2. imports -> onz_glass, road_tiles, rondo1_study
+- `onz_tower_fit.py` (146) Offline roof/shaft fits and manually registered z21 office colour references. imports -> onz_q22_refs · used by <- onz_twarda4_fit
+- `onz_twarda4.py` (458) Cosmopolitan at Twarda 4, using the local LiDAR fit and oblique photographs. imports -> onz_landmarks, onz_q22 · used by <- onz_context_render
+- `onz_twarda4_fit.py` (113) Offline Twarda 4 registration. imports -> onz_tower_fit
+- `onz_window_tiles.py` (196) Compare southwest panel elevations with the Warsaw z21 east-view tiles. imports -> onz_atlas, onz_panel_grid, onz_windows, onz_zoom
+- `onz_windows.py` (208) Screen rectified ONZ photos for repeated dark openings. imports -> wfc_grid · used by <- onz_panel_grid, onz_window_tiles
+- `onz_zoom.py` (107) Probe successive Warsaw XYZ levels at a target, with an optional capped fetch. · used by <- onz_area_tiles, onz_window_tiles
+- `roof_plant.py` (429) Fit inferred rooftop plant to horizontal survey faces in a tower's local axes. imports -> onz_crowns, rondo1_round · used by <- facade_batch, onz_parking
+- `slab_facades.py` (388) Repeated recessed glazing on reviewed parts of a combined survey mesh. imports -> facade_instances · used by <- facade_batch, onz_context_render
+- `warsaw_tiles.py` (299) Blender 5.2: build a lightweight Warsaw context model from the local BDOT10k GPKGs. · used by <- onz_context_render
+- `wfc_grid.py` (144) Fit the WFC west window grid from the local oblique and ONZ LiDAR crop. · used by <- onz_windows
+- `wfc_study.py` (244) Blender 5.2 still study.
+
+## Rondo 1 tower
+
+- `rondo1_curtain.py` (282) Blender still study, starting with WFC_windows.blend.
+- `rondo1_fit.py` (175) Fit the surveyed Rondo 1 terraces. imports -> onz_prepare · used by <- onz_planes
+- `rondo1_lifts.py` (295) Use the packed Rondo1_curtain scene. imports -> facade_instances
+- `rondo1_round.py` (353) Wrap Rondo 1's existing curtain grid around two LiDAR-fitted shoulders. · used by <- facade_batch, roof_plant
+- `rondo1_study.py` (228) Per-plane UV registration for ONZ. · used by <- onz_glass, onz_study
+
+## Praga / Brechta street study
+
+- `brechta_extension.py` (228) Extend the saved Brechta study. imports -> praga_street, praga_vehicles, road_tiles
+- `praga_atlas.py` (114) Render linked city and neighbourhood stills in Blender, without saving either scene. · used by <- praga_street
+- `praga_bays.py` (137) Photo-reviewed balcony families in zol. imports -> blender_facades · used by <- praga_look
+- `praga_look.py` (357) Opt-in Praga pilot. imports -> blender_facades, praga_bays · used by <- blender_slices_scene
+- `praga_street.py` (280) Build the Brechta street study from the saved Praga pilot, in Blender 5.2. imports -> blender_cars, praga_atlas, praga_vehicles · used by <- blender_slices_scene, brechta_extension
+- `praga_trees.py` (78) Shared broadleaf prototypes for the Praga pilot. imports -> blender_trees · used by <- blender_slices_scene, onz_context_render
+- `praga_vehicles.py` (292) Original vehicle library. imports -> blender_cars · used by <- brechta_extension, onz_parking, praga_street
+- `road_tiles.py` (176) Local Warsaw SKJZ_L queries and strip geometry. · used by <- brechta_extension, onz_context_data, onz_prepare, onz_study
+
+## Facade modelling (shared)
+
+- `facade_batch.py` (263) Batch reviewed facades in a packed scene, using a local JSON manifest. imports -> facade_instances, onz_crowns, onz_district, onz_parking, onz_profiles, rondo1_round, roof_plant, slab_facades
+- `facade_common.py` (91) Shared facade helpers (system Python): walls from slices, oblique-set choice, rectified facade extraction. · used by <- facade_model, facade_windows
+- `facade_instances.py` (118) Reusable vertical walls in metres. · used by <- facade_batch, onz_profiles, rondo1_lifts, slab_facades
+- `facade_model.py` (183) Simplified facade model per wall (no photo stickers): colour bands, windows, balconies. imports -> facade_common, facade_windows
+- `facade_shear.py` (51) usage: facade_shear.py NAME -> data/work/NAME/ukosne/shear.json : per wall segment, along-wall shift correction (m per m height) that makes 
+- `facade_windows.py` (98) Detect window grids on walls from the rectified oblique facade (data-driven: positions/sizes come from the imagery). imports -> facade_common · used by <- facade_model
+
+## Blender scene builders and helpers
+
+- `blender_cars.py` (103) Generic low-poly vehicles (car / estate-SUV / van) instanced at vehicles detected in the 2025 ortho (cars.json). · used by <- blender_slices_scene, onz_day_cars, praga_street, praga_vehicles
+- `blender_common.py` (64) Shared shot: same camera, sun and render settings for every candidate. · used by <- blender_dsm_scene, blender_lod1_obl_scene, blender_lod1_scene, blender_points_scene, blender_slices_scene, onz_q22
+- `blender_dsm_scene.py` (29) Candidate A: LiDAR DSM (0.5 m) mesh textured with 5 cm orthophoto (10 cm JPEG). imports -> blender_common
+- `blender_facades.py` (148) Procedural facades (PROC=1): walls coloured from the photo's dominant colours (facades.json), real window openings, simple balconies from Li · used by <- blender_slices_scene, praga_bays, praga_look
+- `blender_lod1_obl_scene.py` (58) Candidate C2 (C + facades sampled from oblique mosaics via relief displacement). imports -> blender_common
+- `blender_lod1_scene.py` (41) Candidate C: LiDAR-derived LoD1 buildings (footprint extruded to measured roof height) + DTM ground, real ortho on roofs/ground, neutral wal imports -> blender_common
+- `blender_points_scene.py` (21) Candidate D: LiDAR point cloud coloured from the 5 cm orthophoto, rendered as small discs (Geometry Nodes Mesh to Points). imports -> blender_common
+- `blender_slices_scene.py` (209) Candidate E: stacked-slice LiDAR shapes (full 3D profile of towers) + DTM ground. imports -> blender_cars, blender_common, blender_facades, blender_trees, blender_windows, praga_look, praga_street, praga_trees
+- `blender_trees.py` (94) Procedural deciduous tree prototypes for instancing (shared mesh data -> Cycles instances; · used by <- blender_slices_scene, praga_trees
+- `blender_windows.py` (105) Replace sticker walls by walls with real window openings (from windows.json, detected in the oblique photo). · used by <- blender_slices_scene
+
+## Oblique photo fitting (2022 frames, unsolved)
+
+- `calibrate_oblique.py` (35) Estimate roof shift per metre of height (k) and direction for each oblique mosaic by template-matching roofs (vertical 2018 -> oblique 2018)
+- `fetch_oblique2018.py` (20) Fetch 2018 oblique (N/E/S/W) + vertical fotoplan from the official Warsaw WMS for a 1 km box, 15 cm/px, in 250 m tiles;
+- `obl_crop.py` (12) usage: obl_crop.py VIEW x0 y0 x1 y1 scale out.jpg -> crop of full-res photo with labelled grid (full-res coords)
+- `obl_fit.py` (77) Photo-to-LiDAR pose fit.
+- `obl_ground_h.py` (48) usage: obl_ground_h.py VIEW px0 py0 px1 py1 wx0 wy0 wx1 wy1 [out_prefix]
+- `obl_overlay.py` (26) usage: obl_overlay.py VIEW x0 y0 x1 y1 scale out.jpg : photo crop blended 50/50 with ortho warped via ground plane (z=0) of the fitted pose imports -> obl_pose
+- `obl_pose.py` (45) Camera pose fitting for oblique photos. · used by <- obl_overlay, obl_sift, obl_wire
+- `obl_sift.py` (40) usage: obl_sift.py VIEW [iterations] Refine pose by SIFT matching photo <-> ortho warped with current pose, then PnP-RANSAC (ground pts, DTM imports -> obl_pose
+- `obl_tower.py` (25) usage: obl_tower.py KEY fit local affine camera for one tower face set (from facade_pts.json), save to data/work/onz/facade_KEY.json, write 
+- `obl_wire.py` (18) usage: obl_wire.py VIEW x0 y0 x1 y1 scale out.jpg [minheight] : draw slice outlines (colour by height) projected with pose_VIEW.json onto ph imports -> obl_pose
+
+## Data download and preparation
+
+- `calibrate_ukosne.py` (55) usage: calibrate_ukosne.py NAME -> data/work/NAME/ukosne/shifts.json : per set shift in LOCAL METRES per metre of height (kx,ky) (roof displ
+- `detect_cars_ortho.py` (48) Vehicles from the 2025 ortho with a pretrained aerial detector (YOLOv8-OBB, DOTA classes 'small vehicle'/'large vehicle').
+- `download_2025.py` (18) Download 2025 GUGiK LiDAR tiles, ortho sheets and aerotriangulation for the Rondo box.
+- `download_box.py` (13) usage: download_box.py NAME (reads data/index_NAME.json) -> data/raw/lidar_NAME, data/raw/ortho_NAME.
+- `download_onz.py` (12) Download 2025 LiDAR tiles + missing ortho sheet for the Rondo ONZ box (index: data/index_onz_2025.json).
+- `fetch_ukosne.py` (28) usage: fetch_ukosne.py NAME HALF_M -> tiles z21 for box NAME (centre from data/work/NAME/box.json) +-HALF_M, sets N,E,S,W (u2022_pop/*_wymas
+- `index_box.py` (34) usage: index_box.py NAME LAT LON [half=350] -> data/index_NAME.json (LiDAR + ortho index entries covering the box) + HEAD sizes.
+- `make_cars.py` (58) Parked cars from 2025 LiDAR (classes 0/12, 0.4-2.6 m above ground) + 2025 ortho colour.
+- `make_facades.py` (17) facades.json -> data/work/onz/tex/<id>.jpg (photo crop) + facades_resolved.json (A,B,z0,z1, homography (t metres,z)->crop UV)
+- `make_footprints.py` (37) LiDAR building class -> cleaned footprints with roof/base heights (local coords) -> data/work/buildings.json
+- `make_roofs.py` (80) Pitched roofs from LiDAR for BDOT buildings: replaces the stacked-slice 'steps' above the eave by a roof surface.
+- `make_slices.py` (51) Stacked-slice LiDAR shapes: for each height slice above ground, polygonise cells whose building roof height >= slice top;
+- `make_trees.py` (36) usage: make_trees.py NAME "lidar_glob" X Y -> data/work/NAME/trees.json [{x,y,z,h,r,rgb}] (local coords;
+- `ortho_crop.py` (12) usage: ortho_crop.py NAME xmin ymin xmax ymax out.jpg (local metres;
+- `prep_blender_inputs.py` (16) DSM 0.25 m -> 0.5 m max-pooled grid (nodata filled from DTM) and ortho 5 cm -> 10 cm JPEG for Blender.
+- `prep_box.py` (25) Prepare a 700 m box: ortho crop (5 cm + 10 cm JPEG), DTM 0.5 m, building-class max-height raster 0.5 m.
+- `regularise_slices.py` (97) Regularise stacked LiDAR slices against BDOT10k footprints (official outlines).
+- `soften_mosaics.py` (9) usage: soften_mosaics.py NAME -> data/work/NAME/ukosne/soft_<k>.jpg : edge-preserving smoothing + slight tone lift of N,E,S,W mosaics (Googl
+- `ukosne_mosaic.py` (22) usage: ukosne_mosaic.py NAME -> data/work/NAME/ukosne/<set>.jpg (stitched) + affine.json (local metres -> mosaic px, shared by sets)
+
+## JSON configs in scripts/
+
+`facade_pts.json`, `facades.json`, `hooks.json`, `obl_fit_cfg.json`, `obl_gcps.json`, `onz_crowns.json`, `onz_district.json`, `onz_east_rows.json`, `onz_mid.json`, `onz_panel_west.json`, `onz_parking.json`, `onz_plant.json`, `onz_profiles.json`, `onz_round.json`, `onz_slabs.json`, `onz_sw.json`, `onz_tower_finish.json`, `onz_west.json`, `pdal_bldmask.json`, `pdal_colorize.json`, `pdal_dsm.json`, `pdal_dtm.json`, `pdal_ply.json`, `q22_facades.json`

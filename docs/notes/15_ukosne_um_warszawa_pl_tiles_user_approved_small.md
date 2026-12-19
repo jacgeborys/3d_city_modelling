@@ -1,0 +1,4 @@
+# ukosne.um.warszawa.pl tiles (user-approved small scrape, Rondo ONZ / WFC area only)
+Viewer = OpenLayers + XYZ jpg tiles: https://ukosne.um.warszawa.pl/Data/<set>/21/<x>/<y>.jpg (z21 = 4.57 cm/px). Sets seen: 2022, 2018, u2022_pop/{N,E,S,W}_wymaskowane (directional oblique mosaics, 2022). Georeferenced (Web Mercator tile grid).
+Test block: tiles x 1170916-1170922, y 690502-690508 for N,E,S,W,2022 (245 tiles, 31 MB) in data/raw/ukosne_tiles/<set>/<x>_<y>.jpg; mosaics + sheet in data/work/onz/ukosne/. Much sharper than the PDF exports (~21 px/m vs ~14 px/m). Tile centres: WFC 1170919/690506, Q22 1170910/690501, ONZ roundabout 1170898/690509.
+Terms: Warsaw reuse page asks to notify the Office; MGGP AERO credit. Keep scrape small; ask user before any bulk fetch (full 700 m box = ~3600 tiles per direction).
