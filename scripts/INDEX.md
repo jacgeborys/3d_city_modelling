@@ -20,6 +20,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `onz_district.py` (80) Apply a calibrated district atlas to the unmodelled survey walls only. · used by <- facade_batch
 - `onz_east_rows.py` (88) Recover split sides from paired ends and fit alternating pier positions. imports -> onz_slabs
 - `onz_families.py` (144) Find repeats of one reviewed paired-balcony end and group its neighbouring walls. imports -> onz_slabs
+- `onz_facade_auto.py` Blender builder for facade_auto JSON (manifest key auto_facades). imports -> onz_landmarks, onz_pzu, onz_q22 · used by <- onz_context_render
 - `onz_glass.py` (104) Match survey edges once, then texture only the selected wall panels. imports -> rondo1_study · used by <- onz_study
 - `onz_landmarks.py` (569) Spektrum, WFC and SKYSAWA, rebuilt on a copy of the Q22 September still. imports -> onz_q22 · used by <- onz_context_render, onz_twarda4
 - `onz_palace.py` (95) Aerial Palace silhouette fitted to the 2025 Warsaw_Centre_palace point crop. · used by <- onz_context_render
@@ -73,6 +74,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 
 ## Facade modelling (shared)
 
+- `facade_auto.py` Automatic facade measurement from z21 obliques: rectify walls, DSM occlusion, floor tracking, class grid per wall.
+- `facade_auto_prep.py` QGIS Python, once: merged 0.5 m DSM and local->WebMercator fit for facade_auto.
 - `facade_batch.py` (263) Batch reviewed facades in a packed scene, using a local JSON manifest. imports -> facade_instances, onz_crowns, onz_district, onz_parking, onz_profiles, rondo1_round, roof_plant, slab_facades
 - `facade_common.py` (91) Shared facade helpers (system Python): walls from slices, oblique-set choice, rectified facade extraction. · used by <- facade_model, facade_windows
 - `facade_instances.py` (118) Reusable vertical walls in metres. · used by <- facade_batch, onz_profiles, rondo1_lifts, slab_facades

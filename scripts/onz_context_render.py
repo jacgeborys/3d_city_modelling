@@ -272,6 +272,9 @@ def build(scene, manifest_path):
 
 
 def verify(scene):
+    if "Auto facade buildings" in scene:
+        from onz_facade_auto import verify as check_auto
+        check_auto(scene)
     if "PZU panes" in scene:
         from onz_pzu import verify as check_pzu
         check_pzu(scene)
@@ -371,7 +374,7 @@ def main(manifest, tag, mode, *views):
     if mode == "stills":
         assert Path(bpy.data.filepath).resolve() == target
         cameras = {v: scene.objects["Warsaw | " + v] for v in views}
-    elif spec.get("landmark_study") or spec.get("twarda4") or spec.get("pzu"):
+    elif spec.get("landmark_study") or spec.get("twarda4") or spec.get("pzu") or spec.get("auto_facades"):
         assert Path(bpy.data.filepath).resolve()==(OUT/spec["base"]).resolve()
         cameras = {v: scene.objects["Warsaw | " + v] for v in spec["views"]
                    if v not in spec["still_cameras"]}
@@ -387,6 +390,9 @@ def main(manifest, tag, mode, *views):
         if spec.get("pzu"):
             from onz_pzu import build as add_pzu
             add_pzu(scene,Path(manifest).parent,spec["pzu"])
+        if spec.get("auto_facades"):
+            from onz_facade_auto import build as add_auto
+            add_auto(scene,Path(manifest).parent,spec["auto_facades"])
     else:
         build(scene, Path(manifest))
         if Path(bpy.data.filepath).stem=="ONZ_panel_z21":

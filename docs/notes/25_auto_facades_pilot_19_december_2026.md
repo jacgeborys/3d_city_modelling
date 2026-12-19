@@ -1,0 +1,29 @@
+# Automatic facades, 10-building pilot · 19 December 2026
+
+Pilot: BDOT 32691, 94163, 106684, 45069, 96898, 36667, 45070, 91322, 59621, 34431 (unreviewed blocks within 330 m of PZU).
+Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Renders `output/renders/Warsaw_auto_pilot_*`.
+
+## Pipeline
+1. `scripts/facade_auto_prep.py` (QGIS Python, once): merges 0.5 m DSM tiles `data/work/auto/dsm_*.tif`
+   (PDAL max of the 8 local LAZ sheets) to `dsm_050.npy`, fits local -> WebMercator (quadratic, 0.1 mm).
+2. `scripts/facade_auto.py TAG fid...` (system Python, OpenCV): per wall, best N/E/S/W z21 view, rectified at 7 cm with a
+   DSM occlusion mask (opened DSM, protrusions within 2.5 m ignored). Roof line, row tilt and column lean are removed,
+   each floor line is tracked (the oblique scale drifts a few % with height), then a two-floor fold (kept when the floors differ:
+   staggered panel families). The fold is classified on a 0.21 m grid: wall / window / recess / ledge. A bay unit from
+   autocorrelation regularizes the grid only when it still explains the photo (>= 85 % of the raw NCC score).
+   Output `output/diagnostics/facade_auto_TAG.json` and `_sheet.jpg` (rectified wall + strip + classes). `--debug fid wall` dumps one wall.
+3. `scripts/onz_facade_auto.py` (Blender): manifest key `auto_facades: {file}`. It replaces context faces inside each footprint, extrudes the
+   class grid per floor (window -0.12 m glass, recess -0.55 m, ledge +0.18 m), and uses the building's reference wall, tiled, on walls it cannot see.
+   Ground floor gets a plinth and shopfront bays. Flat roof.
+
+## Findings
+- Absolute registration of the oblique mosaics drifts by metres (PZU drum fits gave s = 1.03–1.12 m per m of height), so only a ±3 m
+  per-building offset is searched with s = 1.05. Floor tracking and the tilt/lean search absorb the rest.
+- Rectified walls are sharp and recognizable (see the p8–p11 sheets). The weak step is classification: shadows and reflections
+  give dark speckle, so the model reads busier and darker than the photos. Only 106684 currently keeps a regularized unit.
+- 590k faces for 10 buildings. Run time about 20 s measurement, 70 s preview.
+
+## Next
+- Better classes: per-wall colour/brightness normalization, window frames (light), balcony slabs as boxes, and the PZU-style glass and interiors.
+- Choose the bay unit by maximizing the regularized score over candidate periods, not the first autocorrelation peak.
+- Ground floors from the measured lowest visible floor. Roof equipment. Compare against Brechta and the ONZ panel families.
