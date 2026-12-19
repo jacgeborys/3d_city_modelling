@@ -54,3 +54,9 @@ Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Rende
 - Measurement: 233 buildings, 203 with a reference wall. Workers peak 2-3 GiB, so 2-3 run at once.
 - Build: 195 buildings, 2.71 M faces, 8 skipped for invalid meshes (context kept). Context replacement uses a 50 m grid index; context is replaced only for built buildings.
 - Scaling estimate: ~1100 buildings -> ~15 M faces, likely needs a far LOD (no frames or mullions) to fit ~10 GiB free.
+
+## Whole visible city (facade_auto_city2.json)
+- 22 more 2025 LiDAR sheets (1.9 GB, data/raw/lidar_2025_city) -> facade_auto_dsm.py -> 30-sheet DSM (old one kept as dsm_050_7sheets.npy). 1218 of 1227 selected buildings inside.
+- facade_auto_batch.py city2: 45 min, 1202 buildings measured, 903 with a reference wall, 16 towers over 90 m skipped.
+- Builder: materials shared and quantised (1777 instead of ~15k), FlatWall far LOD (one backing panel, flat openings) beyond 380 m of (0,420). Empty-scene build: 903 buildings, 1.31 M faces, 43 s, ~1 GB.
+- Full-scene render blocked by RAM: the base scene plus render needs ~3 GB on top, and with ~6 GB free (Chrome 3.2 GB, Slack 1.1 GB open) onz_run's 4 GiB guard stops Blender. Manifest ready: Warsaw_auto_city2b_manifest.json (views city_overview, auto_overview, auto_north).

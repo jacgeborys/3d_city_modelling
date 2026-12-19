@@ -18,40 +18,41 @@ import bmesh
 DEPTH = {1: -.12, 2: -.55, 3: .18}
 
 
-def mats(fid, rgb):
-    out = {}
-
-    def add(key, c, rough=.75, metal=0, glow=0):
-        m = surface(key, tuple(min(1, max(0, v)) for v in c), rough, metal, glow)
-        m.name = f"Auto {fid} | {key}"
-        out[key] = m
-    add("wall", rgb)
-    add("reveal", [v*.72 for v in rgb])
-    add("ledge", [min(1, v*1.18+.03) for v in rgb])
-    add("plinth", [v*.55 for v in rgb], .8)
-    add("roof", (.16, .16, .155), .9)
-    add("equip", (.42, .42, .41), .7)
-    add("interior", (.06, .062, .065), .8)
-    add("frame", (.78, .78, .76), .45)
-    add("blind", (.33, .3, .24), .8, 0, .02)
-    for i, (c, r) in enumerate((((.11, .14, .16), .05), ((.14, .16, .17), .07), ((.09, .12, .15), .04), ((.17, .18, .18), .09))):
-        add("glass"+str(i), c, r, .75)
-    return out
-
-
+_MATS = {}
 TONE = ("wall", "reveal", "ledge", "plinth")
 
 
-def tone_mats(fid, rgb, tag):
-    m = mats(fid, rgb)
-    out = {}
-    for k in TONE:
-        m[k].name = f"Auto {fid} | {k} {tag}"
-        out[f"{k}@{tag}"] = m[k]
-    for k, v in m.items():
-        if k not in TONE:
-            bpy.data.materials.remove(v)
+def _mat(name, c, rough=.75, metal=0, glow=0):
+    """Materials are shared across buildings: colours are quantised to 0.03, so a city of facades
+    needs a few hundred materials instead of seventeen per building (node trees cost RAM)."""
+    c = tuple(round(min(1, max(0, v))/.03)*.03 for v in c)
+    key = (name, c, rough, metal, glow)
+    if key not in _MATS:
+        m = surface(name, c, rough, metal, glow)
+        m.name = f"Auto | {name} {c[0]:.2f} {c[1]:.2f} {c[2]:.2f}"
+        _MATS[key] = m
+    return _MATS[key]
+
+
+def tone_set(rgb):
+    return {"wall": _mat("wall", rgb), "reveal": _mat("reveal", [v*.72 for v in rgb]),
+            "ledge": _mat("ledge", [min(1, v*1.18+.03) for v in rgb]), "plinth": _mat("plinth", [v*.55 for v in rgb], .8)}
+
+
+def mats(fid, rgb):
+    out = tone_set(rgb)
+    out["roof"] = _mat("roof", (.16, .16, .155), .9)
+    out["equip"] = _mat("equip", (.42, .42, .41), .7)
+    out["interior"] = _mat("interior", (.06, .062, .065), .8)
+    out["frame"] = _mat("frame", (.78, .78, .76), .45)
+    out["blind"] = _mat("blind", (.33, .3, .24), .8, 0, .02)
+    for i, (c, r) in enumerate((((.11, .14, .16), .05), ((.14, .16, .17), .07), ((.09, .12, .15), .04), ((.17, .18, .18), .09))):
+        out["glass"+str(i)] = _mat("glass"+str(i), c, r, .75)
     return out
+
+
+def tone_mats(fid, rgb, tag):
+    return {f"{k}@{tag}": m for k, m in tone_set(rgb).items()}
 
 
 def tones(walls, rgb):
@@ -104,6 +105,14 @@ def tile_grid(ref, length, cell):
     return [[row[start+(j % unit)] for j in range(n)] for row in G]
 
 
+class FlatWall(Wall):
+    """Far LOD wall: one backing panel per wall, flush wall pieces are not drawn, openings sit just in front."""
+    def panel(self, key, x0, x1, z0, z1, d, tilt=0):
+        if key == "wall" and d == 0:
+            return
+        super().panel(key, x0, x1, z0, z1, d, tilt)
+
+
 class Builder:
     def __init__(self, s, rng):
         self.s, self.rng = s, rng
@@ -112,6 +121,13 @@ class Builder:
 
     def cell(self, w, k, x0, x1, z0, z1):
         s = self.s
+        if self.far:
+            if k in (1, 2):
+                w.panel("blind" if self.rng.random() < .05 else "glass"+str(self.rng.randrange(4)), x0, x1, z0, z1, .02)
+                s.count += 1
+            elif k == 3:
+                w.panel("ledge", x0, x1, z0, z1, .04)
+            return
         if k == 0:
             w.panel("wall", x0, x1, z0, z1, 0)
             return
@@ -177,7 +193,9 @@ class Builder:
         self.s.quad("ledge", w.p(0, roof+h, .03), w.p(w.w, roof+h, .03), w.p(w.w, roof+h, -t-.03), w.p(0, roof+h, -t-.03))
 
     def wall(self, a, b, ground, roof, spec, ref, pitch, line0):
-        w = Wall(self.s, a, b)
+        w = (FlatWall if self.far else Wall)(self.s, a, b)
+        if self.far:
+            Wall.panel(w, "wall", 0, w.w, ground, roof+.45, 0)
         self.parapet(w, roof)
         src = spec if spec.get("classes") and spec.get("score", 0) > .35 else ref
         if w.w < 4 or src is None:
