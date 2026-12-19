@@ -30,3 +30,13 @@ sculpture are not modelled.
 `output/renders/Warsaw_palace_v2_{palace_hero,palace_tower,palace_wings,palace_oblique}.png` (final 1080p).
 palace_oblique matches the south z21 oblique direction for comparison; massing agrees. palace_hero is partly hidden by
 the towers west of the Palace: pick another hero direction next time.
+
+## Windows v3 (same day, scene output/Warsaw_palace_v3.blend)
+Photo crops of the shaft and pavilions (rectified z21) show single portrait windows in recessed vertical channels between
+broad piers, a raised panel in each spandrel, plain corner piers and off-white casements with a mullion and a transom.
+The grid now draws: plain corner margins (8-14 % of the wall), channels 0.25-0.45 m deep with dark spandrel panels,
+windows set 0.14 m further back with frame, mullion, transom and stone sill, a double-height arched top storey on the shaft,
+a string course over the taller ground floor, and glossy greenish glass mixed with curtains and blinds.
+Cladding gets procedural soot streaks (noise stretched vertically). 3546 windows (v2 had 6096 paired ones), 117k faces.
+palace_hero moved south-east (clear view); palace_close and palace_wingclose added.
+Renders: output/renders/Warsaw_palace_v3_*.png.

@@ -29,18 +29,20 @@ def finishes():
     def add(key, rgb, rough=.8, metal=0, glow=0):
         m = surface("Palace v2 "+key, rgb, rough, metal, glow)
         out[key] = m
-    add("stone", (.46, .43, .365))
-    add("stone2", (.435, .405, .345))
-    add("trim", (.52, .49, .415), .7)
+    add("stone", (.40, .375, .32))
+    add("stone2", (.38, .355, .30))
+    add("trim", (.46, .435, .37), .7)
     add("reveal", (.25, .235, .2))
     add("roof", (.30, .29, .27), .9)
     add("terrace", (.24, .24, .23), .85)
-    add("glass0", (.030, .036, .042), .16, .35)
-    add("glass1", (.045, .05, .052), .2, .3)
-    add("glass2", (.06, .058, .05), .3, .2)
-    add("blind", (.36, .33, .27), .8, 0, .02)
+    add("glass0", (.028, .040, .038), .04)        # greenish panes, glossy so they pick up the sky
+    add("glass1", (.040, .050, .048), .07)
+    add("glass2", (.055, .058, .052), .12)
+    add("curtain", (.43, .40, .34), .85, 0, .015)  # net curtains seen through the glass
+    add("blind", (.30, .27, .22), .8, 0, .01)
     add("lit", (.62, .55, .42), .7, 0, .25)
-    add("frame", (.22, .2, .17), .6, .1)
+    add("frame", (.64, .63, .58), .5)            # off-white timber casements (photos)
+    add("panel", (.25, .235, .2))                # recessed spandrels inside the window channels (read dark)
     add("void", (.02, .02, .02), .9)
     add("copper", (.19, .35, .29), .45, .35)
     add("spire", (.47, .41, .27), .35, .8)
@@ -48,7 +50,43 @@ def finishes():
     add("hand", (.03, .03, .03), .5, .3)
     add("gilt", (.7, .56, .25), .3, .9)
     add("metal", (.45, .46, .46), .4, .6)
+    for key, k in (("stone", .62), ("stone2", .62), ("trim", .7), ("panel", .7), ("reveal", .75)):
+        weather(out[key], k)
     return out
+
+
+def weather(mat, k):
+    """Soot streaks and patchy ageing of the ceramic cladding: base colour times a noise ramp (k..1)."""
+    tree = mat.node_tree
+    bsdf = tree.nodes["Principled BSDF"]
+    base = tuple(bsdf.inputs["Base Color"].default_value)
+    co = tree.nodes.new("ShaderNodeTexCoord")
+    mp = tree.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.6, 1.6, .12)          # stretched vertically: rain streaks
+    nz = tree.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = .35
+    nz.inputs["Detail"].default_value = 6
+    nz2 = tree.nodes.new("ShaderNodeTexNoise")
+    nz2.inputs["Scale"].default_value = .08
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    tree.links.new(co.outputs["Object"], mp.inputs["Vector"])
+    tree.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
+    tree.links.new(co.outputs["Object"], nz2.inputs["Vector"])
+    ramp = tree.nodes.new("ShaderNodeMath")
+    ramp.operation = "MULTIPLY"
+    tree.links.new(nz.outputs["Fac"], ramp.inputs[0])
+    tree.links.new(nz2.outputs["Fac"], ramp.inputs[1])
+    sm = tree.nodes.new("ShaderNodeMapRange")
+    sm.inputs["From Min"].default_value = .12
+    sm.inputs["From Max"].default_value = .34
+    tree.links.new(ramp.outputs[0], sm.inputs["Value"])
+    ins = {i.identifier: i for i in mix.inputs}
+    ins["A_Color"].default_value = (base[0]*k, base[1]*k, base[2]*k, 1)
+    ins["B_Color"].default_value = base
+    tree.links.new(sm.outputs["Result"], ins["Factor_Float"])
+    out = {o.identifier: o for o in mix.outputs}
+    tree.links.new(out["Result_Color"], bsdf.inputs["Base Color"])
 
 
 class Mesh:
@@ -152,28 +190,28 @@ class Facade:
         f(key, [P(x0, z0, d0), P(x0, z0, d1), P(x0, z1, d1), P(x0, z1, d0)])
         f(key, [P(x1, z0, d1), P(x1, z0, d0), P(x1, z1, d0), P(x1, z1, d1)])
 
-    def opening(self, key, x0, x1, z0, z1, depth, arch=False):
-        """Recessed opening: reveals plus a back panel (glass or void). The wall around it is drawn by grid()."""
+    def opening(self, key, x0, x1, z0, z1, depth, arch=False, d0=0.0, fill="stone"):
+        """Recessed opening from the plane at -d0 back to -depth: reveals plus a back panel (glass or void).
+        The surface around it is drawn by the caller; an arch also fills its corner spandrels with `fill`."""
         P = self.p
         f = self.m.face
         if arch:
             r = (x1-x0)/2
             zc = z1-r
             pts = [(x0, z0), (x1, z0)]+[(x0+r+r*math.cos(math.pi*i/8), zc+r*math.sin(math.pi*i/8)) for i in range(9)]
-            back = [P(x, z, -depth) for x, z in pts]
-            f(key, back)
+            f(key, [P(x, z, -depth) for x, z in pts])
             for i in range(len(pts)):
                 (xa, za), (xb, zb) = pts[i], pts[(i+1) % len(pts)]
-                f("reveal", [P(xa, za, 0), P(xb, zb, 0), P(xb, zb, -depth), P(xa, za, -depth)])
+                f("reveal", [P(xa, za, -d0), P(xb, zb, -d0), P(xb, zb, -depth), P(xa, za, -depth)])
             arc = pts[2:]                                  # angle 0 (right) .. pi (left)
-            f("stone", [P(x, z) for x, z in arc[:5]]+[P(x1, z1)])
-            f("stone", [P(x0, z1)]+[P(x, z) for x, z in arc[4:]])
+            f(fill, [P(x, z, -d0) for x, z in arc[:5]]+[P(x1, z1, -d0)])
+            f(fill, [P(x0, z1, -d0)]+[P(x, z, -d0) for x, z in arc[4:]])
             return
         f(key, [P(x0, z0, -depth), P(x1, z0, -depth), P(x1, z1, -depth), P(x0, z1, -depth)])
-        f("reveal", [P(x0, z0, 0), P(x0, z0, -depth), P(x1, z0, -depth), P(x1, z0, 0)])
-        f("reveal", [P(x1, z1, 0), P(x1, z1, -depth), P(x0, z1, -depth), P(x0, z1, 0)])
-        f("reveal", [P(x0, z1, 0), P(x0, z1, -depth), P(x0, z0, -depth), P(x0, z0, 0)])
-        f("reveal", [P(x1, z0, 0), P(x1, z0, -depth), P(x1, z1, -depth), P(x1, z1, 0)])
+        f("reveal", [P(x0, z0, -d0), P(x0, z0, -depth), P(x1, z0, -depth), P(x1, z0, -d0)])
+        f("reveal", [P(x1, z1, -d0), P(x1, z1, -depth), P(x0, z1, -depth), P(x0, z1, -d0)])
+        f("reveal", [P(x0, z1, -d0), P(x0, z1, -depth), P(x0, z0, -depth), P(x0, z0, -d0)])
+        f("reveal", [P(x1, z0, -d0), P(x1, z0, -depth), P(x1, z1, -depth), P(x1, z1, -d0)])
 
 
 class Builder:
@@ -187,74 +225,114 @@ class Builder:
 
     def glass(self):
         r = self.rng.random()
-        return "lit" if r < .03 else "blind" if r < .12 else "glass%d" % self.rng.randrange(3)
+        return ("lit" if r < .01 else "curtain" if r < .16 else "blind" if r < .22
+                else "glass%d" % self.rng.randrange(3))
 
     # ---------- facade grammar ----------
+    # Photos (z21 obliques): single portrait windows in recessed vertical channels between broad piers, a raised
+    # panel in each spandrel, plain corner piers, off-white casements with a mullion and a transom, greenish glass.
     def style(self, h):
         if h > 100:
-            return dict(bay=4.85, pitch=3.85, ww=1.15, pair=True, wh=.62, lesene=(.75, .45), ground=0)
+            return dict(pitch=3.85, col=4.85, ww=1.5, wh=.58, cw=2.3, dc=.45, margin=.1, ornament=True, arch_top=True, ground=0)
         if h > 45:
-            return dict(bay=4.2, pitch=3.8, ww=1.1, pair=True, wh=.6, lesene=(.7, .4), ground=6.0)
+            return dict(pitch=3.8, col=3.6, ww=1.35, wh=.56, cw=2.0, dc=.4, margin=.14, ornament=True, arch_top=False, ground=6.0)
         if h > 12:
-            return dict(bay=3.7, pitch=4.15, ww=1.25, pair=False, wh=.58, lesene=(.6, .3), ground=5.6)
-        return dict(bay=3.4, pitch=3.6, ww=1.5, pair=False, wh=.55, lesene=(.5, .2), ground=0)
+            return dict(pitch=4.15, col=3.4, ww=1.4, wh=.55, cw=2.0, dc=.35, margin=.08, ornament=False, arch_top=False, ground=5.6)
+        return dict(pitch=3.6, col=3.2, ww=1.4, wh=.5, cw=1.9, dc=.25, margin=.05, ornament=False, arch_top=False, ground=0)
+
+    def casement(self, w, x0, x1, a, b, d):
+        """Window set into the channel back at depth d: reveal, glass, frame, mullion and transom."""
+        dw = .14
+        w.opening(self.glass(), x0, x1, a, b, d+dw, d0=d)
+        for q in ((x0, x0+.09, a, b), (x1-.09, x1, a, b), (x0, x1, a, a+.09), (x0, x1, b-.09, b)):
+            w.panel("frame", q[0], q[1], q[2], q[3], -d-dw+.02)
+        xm, zt = (x0+x1)/2, a+(b-a)*.7
+        w.panel("frame", xm-.035, xm+.035, a, b, -d-dw+.03)
+        w.panel("frame", x0, x1, zt-.035, zt+.035, -d-dw+.03)
 
     def grid(self, w, x0, x1, z0, z1, st, ground):
-        """Stone wall with a regular window grid between x0..x1 and z0..z1; lesenes at bay lines."""
+        """Stone wall with window channels between x0..x1 and z0..z1."""
         L = x1-x0
         H = z1-z0
-        if L < 2.2 or H < 2.8:
+        if L < 3.2 or H < 2.8:
             w.panel("stone", x0, x1, z0, z1)
             return
-        nb = max(1, round(L/st["bay"]))
-        bay = L/nb
-        cols = []
-        for k in range(nb):
-            c = x0+(k+.5)*bay
-            if st["pair"] and bay > 3.4:
-                g = min(st["ww"], bay*.26)
-                cols += [(c-g*1.55, c-g*.45), (c+g*.45, c+g*1.55)]
-            else:
-                g = min(st["ww"], bay*.42)
-                cols.append((c-g/2, c+g/2))
-        rows = []
+        m = min(4.0, max(.6, st["margin"]*L))
+        use = L-2*m
+        n = max(1, round(use/st["col"]))
+        if use < st["cw"]+.4:
+            w.panel("stone", x0, x1, z0, z1)
+            return
+        step = use/n
+        cw = min(st["cw"], step-.6)
+        cols = [x0+m+(k+.5)*step for k in range(n)]
         z = z0
         if ground and z0 < .5 and H > st["ground"]+2:
             g1 = st["ground"]
-            rows.append((max(z0, 0)+.9, g1-1.0, True))
-            z = g1
-        n = max(1, round((z1-z)/st["pitch"]))
-        p = (z1-z)/n
-        top = z1-(.9 if n > 1 else .3)                 # frieze under the cornice
-        for i in range(n):
-            a = z+i*p+p*(1-st["wh"])*.55
-            b = min(a+p*st["wh"], top)
-            if b-a > .8:
-                rows.append((a, b, False))
-        # spandrel strips and piers
-        last = z0
-        for a, b, big in rows:
-            w.panel("stone", x0, x1, last, a)
+            a, b = .9, g1-1.0
+            w.panel("stone", x0, x1, z0, a)
             xs = x0
-            for c0, c1 in cols:
-                if big:
-                    c0, c1 = c0-.25, c1+.25
-                w.panel("stone", xs, c0, a, b)
-                key = self.glass() if not big else ("glass1" if self.rng.random() < .7 else "lit")
-                w.opening(key, c0, c1, a, b, .32 if not big else .45, arch=big and (c1-c0) > 1.6)
-                if not big:
-                    w.block("trim", c0-.1, c1+.1, a-.16, a, 0, .12)          # sill
+            for c in cols:
+                o0, o1 = c-cw/2, c+cw/2
+                w.panel("stone", xs, o0, a, b)
+                w.opening("glass1" if self.rng.random() < .8 else "curtain", o0, o1, a, b, .45, arch=cw > 1.6)
+                xs = o1
                 self.windows += 1
-                xs = c1
             w.panel("stone", xs, x1, a, b)
-            last = b
-        w.panel("stone", x0, x1, last, z1)
-        lw, ld = st["lesene"]
-        for k in range(nb+1):
-            x = x0+k*bay
-            lo, hi = max(x0, x-lw/2), min(x1, x+lw/2)
-            if hi-lo > .2:
-                w.block("stone2", lo, hi, z0 if z0 > .5 else 0, top, 0, ld)
+            w.panel("stone", x0, x1, b, g1)
+            w.block("trim", x0, x1, g1-.35, g1, 0, .2)                     # string course over the ground floor
+            z = g1
+        nf = max(1, round((z1-z)/st["pitch"]))
+        p = (z1-z)/nf
+        top = z1-(.9 if nf > 1 else .3)                 # frieze under the cornice
+        rows = []
+        for i in range(nf):
+            a = z+i*p+p*(1-st["wh"])*.55
+            b = min(a+p*st["wh"], top-.3)
+            if b-a > .8:
+                rows.append([a, b, False])
+        if st["arch_top"] and len(rows) >= 3:           # double-height arched top storey of the shaft
+            rows[-2][1] = rows[-1][1]
+            rows[-2][2] = True
+            rows.pop()
+        if not rows:
+            w.panel("stone", x0, x1, z, z1)
+            return
+        c0z, c1z = rows[0][0]-.55, rows[-1][1]+.45
+        d = st["dc"]
+        w.panel("stone", x0, x1, z, c0z)
+        w.panel("stone", x0, x1, c1z, z1)
+        xs = x0
+        for c in cols:
+            o0, o1 = c-cw/2, c+cw/2
+            w.panel("stone", xs, o0, c0z, c1z)                              # pier
+            xs = o1
+            # channel reveals
+            P = w.p
+            f = self.m.face
+            f("reveal", [P(o0, c0z, 0), P(o0, c0z, -d), P(o0, c1z, -d), P(o0, c1z, 0)])
+            f("reveal", [P(o1, c0z, -d), P(o1, c0z, 0), P(o1, c1z, 0), P(o1, c1z, -d)])
+            f("stone", [P(o0, c0z, 0), P(o1, c0z, 0), P(o1, c0z, -d), P(o0, c0z, -d)])
+            f("reveal", [P(o0, c1z, -d), P(o1, c1z, -d), P(o1, c1z, 0), P(o0, c1z, 0)])
+            g = min(st["ww"], cw-.5)
+            wx0, wx1 = c-g/2, c+g/2
+            last = c0z
+            for a, b, tall in rows:
+                w.panel("panel", o0, o1, last, a, -d)                       # spandrel
+                if st["ornament"] and a-last > 1.1:
+                    w.block("trim", c-g*.35, c+g*.35, last+.35, a-.45, -d, -d+.06)
+                w.panel("panel", o0, wx0, a, b, -d)
+                w.panel("panel", wx1, o1, a, b, -d)
+                if tall:
+                    w.opening(self.glass(), wx0, wx1, a, b, d+.2, arch=True, d0=d, fill="panel")
+                    w.panel("frame", c-.04, c+.04, a, b-g/2, -d-.18)
+                else:
+                    self.casement(w, wx0, wx1, a, b, d)
+                w.block("trim", wx0-.08, wx1+.08, a-.14, a, -d, -d+.14)    # sill
+                self.windows += 1
+                last = b
+            w.panel("panel", o0, o1, last, c1z, -d)
+        w.panel("stone", xs, x1, c0z, c1z)
 
     def crown(self, w, x0, x1, z, h, big, grand=False):
         """Cornice, attic and pinnacles along a wall top."""
@@ -348,7 +426,7 @@ class Builder:
                 for x in (.6, L-.6):
                     w.block("stone2", x-.6, x+.6, z0, z1-.3, 0, .3)
             else:
-                st = dict(bay=L/3, pitch=3.6, ww=.9, pair=True, wh=.55, lesene=(.6, .35), ground=0)
+                st = dict(pitch=3.6, col=L/4, ww=1.0, wh=.5, cw=1.6, dc=.3, margin=.08, ornament=False, arch_top=False, ground=0)
                 self.grid(w, 0, L, z0, z1, st, ground=False)
         self.m.face("terrace", [(x, y, z1) for x, y in ring])
 
