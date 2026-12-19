@@ -30,10 +30,11 @@ def mats(fid, rgb):
     add("ledge", [min(1, v*1.18+.03) for v in rgb])
     add("plinth", [v*.55 for v in rgb], .8)
     add("roof", (.16, .16, .155), .9)
-    add("interior", (.045, .05, .055), .8)
+    add("interior", (.06, .062, .065), .8)
+    add("frame", (.78, .78, .76), .45)
     add("blind", (.33, .3, .24), .8, 0, .02)
-    for i, (c, r) in enumerate((((.05, .07, .08), .06), ((.07, .08, .08), .08), ((.04, .055, .07), .05), ((.09, .1, .1), .1))):
-        add("glass"+str(i), c, r, .6)
+    for i, (c, r) in enumerate((((.11, .14, .16), .05), ((.14, .16, .17), .07), ((.09, .12, .15), .04), ((.17, .18, .18), .09))):
+        add("glass"+str(i), c, r, .75)
     return out
 
 
@@ -83,16 +84,30 @@ class Builder:
             return
         d = DEPTH[k]
         if k == 3:
+            d = .5 if x1-x0 < 4.5 else d             # short bright runs below openings are balcony slabs
             w.panel("ledge", x0, x1, z0, z1, d)
             s.quad("ledge", w.p(x0, z1, 0), w.p(x1, z1, 0), w.p(x1, z1, d), w.p(x0, z1, d))
             s.quad("ledge", w.p(x0, z0, d), w.p(x1, z0, d), w.p(x1, z0, 0), w.p(x0, z0, 0))
             return
         if k == 1:
+            # Glass inside a light frame (4 flat bars plus a mullion on wide openings), then the reveal.
+            f, gd = .06, d+.01
             r = self.rng.random()
-            w.panel("blind" if r < .12 else "glass"+str(self.rng.randrange(4)), x0, x1, z0, z1, d)
+            w.panel("blind" if r < .05 else "glass"+str(self.rng.randrange(4)), x0+f, x1-f, z0+f, z1-f, d)
+            w.panel("frame", x0, x1, z0, z0+f, gd); w.panel("frame", x0, x1, z1-f, z1, gd)
+            w.panel("frame", x0, x0+f, z0+f, z1-f, gd); w.panel("frame", x1-f, x1, z0+f, z1-f, gd)
+            if x1-x0 > 1.3:
+                xm = (x0+x1)/2
+                w.panel("frame", xm-f/2, xm+f/2, z0+f, z1-f, gd+.002)
             s.count += 1
         else:
+            # Loggia: dark room behind a glazed back wall, balustrade flush with the facade.
             w.panel("interior", x0, x1, z0, z1, d)
+            gz = min(z1-.3, z0+.95)
+            w.panel("glass"+str(self.rng.randrange(4)), x0+.15, x1-.15, z0+.05, z1-.1, d+.02)
+            w.panel("ledge", x0, x1, z0, gz, .02)
+            s.quad("ledge", w.p(x0, gz, .02), w.p(x1, gz, .02), w.p(x1, gz, -.06), w.p(x0, gz, -.06))
+            s.count += 1
         s.quad("reveal", w.p(x0, z0, 0), w.p(x1, z0, 0), w.p(x1, z0, d), w.p(x0, z0, d))
         s.quad("reveal", w.p(x0, z1, d), w.p(x1, z1, d), w.p(x1, z1, 0), w.p(x0, z1, 0))
         s.quad("reveal", w.p(x0, z0, d), w.p(x0, z1, d), w.p(x0, z1, 0), w.p(x0, z0, 0))

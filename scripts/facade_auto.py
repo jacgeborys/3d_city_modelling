@@ -317,73 +317,87 @@ def rectangles(mask):
     return out
 
 
+SYN = [0, .65, 1, -.4]
+
+
+def synth_of(cls, shape):
+    return cv2.resize(np.choose(cls, SYN).astype(np.float32), (shape[1], shape[0]), interpolation=cv2.INTER_NEAREST)
+
+
+def ncc(a, b):
+    return float(np.corrcoef(a, b)[0, 1]) if b.std() > 0 else 0.0
+
+
 def openings(m, cell=3):
-    """Classify the folded strip on a 0.14 m grid into wall, window (dark), recess (darkest: loggias,
-    balcony doors, deep reveals) and ledge (brightest thin rows: slab edges, sills, balcony fronts).
-    Depths are metres below each floor's tracked line; the pattern is kept as measured, not as a grid."""
+    """Classify the folded strip on a 0.21 m grid: wall, window (dark blobs, squared to their box when
+    nearly rectangular), recess (large and darkest blobs: loggias, balcony doors) and ledge (bright bands
+    running across most of the wall: slab edges, balcony fronts). A bay unit is chosen among the
+    autocorrelation peaks by the score of the regularized grid against the photo."""
     S, ok = m["strip"], m["cols"]
     if ok.sum() < 20:
         return None
     fill = np.where(np.isnan(S), np.nanmedian(S, axis=1, keepdims=True), S).astype(np.float32)
     small = cv2.resize(-fill, (max(1, fill.shape[1]//cell), max(1, fill.shape[0]//cell)), interpolation=cv2.INTER_AREA)
     oks = cv2.resize(ok.astype(np.float32)[None, :], (small.shape[1], 1), interpolation=cv2.INTER_AREA)[0] > .5
-    v = small[:, oks]
-    lo, hi = np.percentile(v, 4), np.percentile(v, 96)
-    d = np.clip((small-lo)/(hi-lo+1e-6), 0, 1)
-    cls = np.zeros(d.shape, np.uint8)          # 0 wall
-    cls[d > .5] = 1                            # window
-    cls[d > .8] = 2                            # recess
-    cls[d < .1] = 3                            # ledge
-    cls[:, ~oks] = 0
-    cls = cv2.medianBlur(cls, 3)
-    for k in (1, 2, 3):                        # drop specks
-        n, lab, st, _ = cv2.connectedComponentsWithStats((cls == k).astype(np.uint8))
-        for i in range(1, n):
-            if st[i, 4] < (3 if k != 3 else 4):
-                cls[lab == i] = 0 if k != 2 else 1
+    sm = cv2.GaussianBlur(small, (0, 0), .7)
     g = RES*cell
-    kinds = {1: "window", 2: "recess", 3: "ledge"}
-    ops = []
-    for k, name in kinds.items():
-        for r0, r1, c0, c1 in rectangles(cls == k):
-            ops.append(dict(x0=round(c0*g, 3), x1=round(c1*g, 3), d0=round(r0*g, 3), d1=round(r1*g, 3), kind=name))
-    synth = cv2.resize(np.choose(cls, [0, .65, 1, -.4]).astype(np.float32), (fill.shape[1], fill.shape[0]),
-                       interpolation=cv2.INTER_NEAREST)
-    a = -fill[:, ok].ravel(); b = synth[:, ok].ravel()
-    score = float(np.corrcoef(a, b)[0, 1]) if b.std() > 0 else 0.0
-    # Horizontal unit (bay group) for reuse on walls without their own view.
-    prof = (cls[:, oks] > 0).mean(0)-(cls[:, oks] > 0).mean()
+    thr = max(otsu(sm[:, oks].ravel()), np.percentile(sm[:, oks], 58))   # openings are rarely over ~42 % of a wall
+    op = ((sm > thr) & oks[None, :]).astype(np.uint8)
+    op = cv2.morphologyEx(op, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    op = cv2.morphologyEx(op, cv2.MORPH_CLOSE, np.ones((3, 1), np.uint8))   # rejoin sashes split by a transom
+    cls = np.zeros(op.shape, np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(op)
+    vals = sm[op > 0]
+    hi = np.percentile(vals, 60) if len(vals) else 0
+    for i in range(1, n):
+        x, y, wd, ht, area = st[i]
+        if area < 4:
+            continue
+        blob = lab == i
+        k = 2 if (wd*g >= 1.0 and ht*g >= .5*m["pitch"] and sm[blob].mean() > hi) else 1
+        if area >= .6*wd*ht and wd*g < 4:
+            cls[y:y+ht, x:x+wd][cls[y:y+ht, x:x+wd] == 0] = k
+        else:
+            cls[blob] = k
+    bright = (sm < np.percentile(sm[:, oks], 18)) & (cls == 0) & oks[None, :]
+    for r in np.where(bright[:, oks].mean(1) > .5)[0]:          # continuous slab edges and cornices
+        cls[r, bright[r]] = 3
+    # Balcony slabs and sills: short bright thin runs just below an opening.
+    n, lab, st, _ = cv2.connectedComponentsWithStats((bright & (cls == 0)).astype(np.uint8))
+    for i in range(1, n):
+        x, y, wd, ht, area = st[i]
+        if ht <= 2 and wd >= 3 and np.isin(cls[max(0, y-3):y, x:x+wd], (1, 2)).mean() > .3:
+            cls[lab == i] = 3
+    a = -fill[:, ok].ravel()
+    synth = synth_of(cls, fill.shape)
+    raw_score = score = ncc(a, synth[:, ok].ravel())
     unit = None
+    prof = (cls[:, oks] > 0).astype(np.float32).mean(0)
+    prof -= prof.mean()
     if len(prof) > 30:
         ac = np.correlate(prof, prof, "full")[len(prof)-1:]
         ac /= ac[0]+1e-9
-        lo_, hi_ = int(1.2/g), min(len(ac)-1, int(9/g))
-        if hi_ > lo_:
-            j = lo_+int(np.argmax(ac[lo_:hi_]))
-            if ac[j] > .3:
-                unit = int(j)
-    raw_score, raw_cls = score, cls.copy()
-    if unit:
-        # Regularize: majority class per (row, position in bay unit) over the visible repeats, so the
-        # measured unit shape repeats cleanly instead of carrying per-bay photo noise.
+        lo_, hi_ = int(1.2/g), min(len(ac)-2, int(9/g))
+        peaks = [j for j in range(max(lo_, 1), hi_) if ac[j] > .15 and ac[j] >= ac[j-1] and ac[j] >= ac[j+1]]
         cols = np.where(oks)[0]
-        reg = np.zeros_like(cls)
-        for ph in range(unit):
-            sel = cols[(cols % unit) == ph]
-            if len(sel) == 0:
-                continue
-            votes = np.stack([(cls[:, sel] == k).sum(1) for k in range(4)], 1)
-            reg[:, ph::unit] = votes.argmax(1)[:, None]
-        cls = reg
-        synth = cv2.resize(np.choose(cls, [0, .65, 1, -.4]).astype(np.float32), (fill.shape[1], fill.shape[0]),
-                           interpolation=cv2.INTER_NEAREST)
-        b2 = synth[:, ok].ravel()
-        reg_score = float(np.corrcoef(a, b2)[0, 1]) if b2.std() > 0 else 0.0
-        if reg_score >= .85*raw_score:          # keep the clean unit only when it still explains the photo
-            score = reg_score
-        else:
-            cls, unit = raw_cls, None
-    return dict(openings=ops, score=score, raw_score=raw_score, synth=(synth+.4)/1.4, classes=cls.tolist(), cell=g, unit=unit)
+        best = None
+        for u in sorted(peaks, key=lambda j: -ac[j])[:5]:
+            reg = np.zeros_like(cls)
+            for ph in range(u):
+                sel = cols[(cols % u) == ph]
+                if len(sel):
+                    votes = np.stack([(cls[:, sel] == k).sum(1) for k in range(4)], 1)
+                    reg[:, ph::u] = votes.argmax(1)[:, None]
+            sc = ncc(a, synth_of(reg, fill.shape)[:, ok].ravel())
+            if best is None or sc > best[0]:
+                best = (sc, u, reg)
+        if best and best[0] >= .85*raw_score:
+            score, unit, cls = best
+            synth = synth_of(cls, fill.shape)
+    ops = [dict(x0=round(c0*g, 3), x1=round(c1*g, 3), d0=round(r0*g, 3), d1=round(r1*g, 3), kind=nm)
+           for k, nm in ((1, "window"), (2, "recess"), (3, "ledge")) for r0, r1, c0, c1 in rectangles(cls == k)]
+    return dict(openings=ops, score=score, raw_score=raw_score, synth=(synth+.4)/1.4, classes=cls.tolist(), cell=g,
+                unit=None if unit is None else int(unit))
 
 
 def colour(m, ops):

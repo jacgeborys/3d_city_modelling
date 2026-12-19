@@ -27,3 +27,14 @@ Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Rende
 - Better classes: per-wall colour/brightness normalization, window frames (light), balcony slabs as boxes, and the PZU-style glass and interiors.
 - Choose the bay unit by maximizing the regularized score over candidate periods, not the first autocorrelation peak.
 - Ground floors from the measured lowest visible floor. Roof equipment. Compare against Brechta and the ONZ panel families.
+
+## Round 2 (p12–p14) · scene `output/Warsaw_auto_pilot2.blend`
+- Classifier rewritten: openings are dark blobs above max(Otsu, 58th percentile) (at most ~42 % of a wall), joined across transoms,
+  squared to their bounding box when >= 60 % filled. Recess = blobs >= 1 m wide, >= half a storey tall and darkest. Ledges = bright rows
+  across > 50 % of the wall, plus short bright thin runs right below an opening (balcony slabs, sills).
+- Bay unit chosen among the top 5 autocorrelation peaks by regularized score (kept if >= 85 % of the raw score).
+- Builder: light window frames with a mullion on openings > 1.3 m, lighter reflective glass, loggias with a glazed back wall and
+  balustrade, balcony slabs 0.5 m deep for ledge runs < 4.5 m. Fewer blinds (5 %).
+- Result: 252k faces (was 590k), calmer and lighter; 106684 shows its staggered balcony rhythm. NCC scores are not comparable
+  with round 1 (binary classes score lower than graded levels), so judge visually on the renders.
+- Still missing: seams between collinear BDOT walls, ground floors from the photo, roof equipment, per-wall colour variation.
