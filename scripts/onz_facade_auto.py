@@ -380,9 +380,10 @@ TOWER_TINTS = (((.10, .13, .16), (.62, .64, .66)), ((.08, .10, .12), (.30, .31, 
 
 
 def build_towers(scene, folder, settings):
-    """Curtain-wall overlay on context towers (facade_towers.py): mullions every ~1.5 m and floor spandrel bands,
-    each clipped to the LiDAR top measured along its wall, so stepped and sloped crowns keep their silhouette.
-    The context mesh stays as the glass behind. Spacing, depths and tints are inferred."""
+    """Curtain-wall towers rebuilt from facade_towers.py: glass walls whose top follows the LiDAR top measured
+    along each wall (so stepped and sloped crowns keep their silhouette), mullions every ~1.5 m and floor spandrel
+    bands clipped to the same top, a roof through the wall-corner tops. Context faces inside the footprint are
+    replaced (the context towers were lower than the LiDAR). Spacing, depths and tints are inferred."""
     data = json.loads((folder/settings["file"]).read_text())
     group = bpy.data.collections["Auto facades"] if "Auto facades" in bpy.data.collections else bpy.data.collections.new("Auto facades")
     if group.name not in scene.collection.children:
@@ -391,12 +392,15 @@ def build_towers(scene, folder, settings):
     for t in data["towers"]:
         rng = Random(t["fid"])
         glass, frame = TOWER_TINTS[t["fid"] % len(TOWER_TINTS)]
-        s = Parts({"frame": _mat("tower frame", frame, .35, .8), "spandrel": _mat("tower spandrel", [v*.8 for v in glass], .12, .6)}, group)
+        s = Parts({"frame": _mat("tower frame", frame, .35, .8), "spandrel": _mat("tower spandrel", [v*.8 for v in glass], .12, .6),
+                   "glass": _mat("tower glass", glass, .06, .8), "roof": _mat("roof", (.16, .16, .155), .9)}, group)
         g, pitch = t["ground"], t["pitch"]
         lobby = g+max(5.0, 1.6*pitch)
         for wd in t["walls"]:
             w = Wall(s, Vector((*wd["a"], 0)), Vector((*wd["b"], 0)))
             S, Zt = wd["s"], wd["z"]
+            for x0, x1, z0, z1 in zip(S, S[1:], Zt, Zt[1:]):
+                s.quad("glass", w.p(x0, g, 0), w.p(x1, g, 0), w.p(x1, z1, 0), w.p(x0, z0, 0))
             if w.w < 3:
                 continue
             n = max(1, round(w.w/1.5))
@@ -419,14 +423,55 @@ def build_towers(scene, folder, settings):
                     if b_-a_ > .5:
                         w.panel("spandrel", a_, b_, z, z+.75, .06)
                 z += pitch
+        tower_roof(s, t["roof"], g)
         ob = s.commit(f"Auto tower | {t['fid']}", "facade_towers.py: BDOT10k walls, 2025 LiDAR top along each wall, BDOT storeys.")
-        ob["inferred"] = "Mullion spacing 1.5 m, spandrel bands per storey, depths and tints; context tower mesh kept as the glass."
+        ob["inferred"] = "Glass tint, mullion spacing 1.5 m, spandrel bands per storey, depths; roof is the LiDAR heightfield in 1 m cells and 0.25 m steps."
         ob["fid"] = t["fid"]
         total += len(ob.data.polygons)
         print("Auto tower", t["fid"], "floors", t["floors"], "pitch %.2f" % pitch, "faces", len(ob.data.polygons), flush=True)
+    scene["Auto tower replaced context faces"] = replace_context(scene, [[tuple(p) for p in t["bdot_ring"]] for t in data["towers"]])
     scene["Auto tower overlays"] = len(data["towers"])
     scene["Auto tower faces"] = total
     print("Auto towers", len(data["towers"]), "faces", total, flush=True)
+
+
+def tower_roof(s, r, ground):
+    """Stepped roof from the LiDAR heightfield: equal-height cells merged into row runs, vertical risers where
+    neighbouring cells differ by more than 0.3 m."""
+    x0, y0, st, Zg = r["x0"], r["y0"], r["step"], r["z"]
+    ny, nx = len(Zg), len(Zg[0])
+    for j in range(ny):
+        i = 0
+        while i < nx:
+            z = Zg[j][i]
+            if z is None or z < ground+3:
+                i += 1
+                continue
+            k = i
+            while k+1 < nx and Zg[j][k+1] == z:
+                k += 1
+            a, b = x0+i*st, x0+(k+1)*st
+            s.quad("roof", Vector((a, y0+j*st, z)), Vector((b, y0+j*st, z)), Vector((b, y0+(j+1)*st, z)), Vector((a, y0+(j+1)*st, z)))
+            i = k+1
+    for j in range(ny):
+        for i in range(nx):
+            z = Zg[j][i]
+            if z is None:
+                continue
+            for di, dj in ((1, 0), (0, 1)):
+                if i+di >= nx or j+dj >= ny or Zg[j+dj][i+di] is None:
+                    continue
+                z2 = Zg[j+dj][i+di]
+                if abs(z2-z) <= .3:
+                    continue
+                lo, hi = sorted((z, z2))
+                if di:
+                    x = x0+(i+1)*st
+                    p, q = Vector((x, y0+j*st, 0)), Vector((x, y0+(j+1)*st, 0))
+                else:
+                    y = y0+(j+1)*st
+                    p, q = Vector((x0+i*st, y, 0)), Vector((x0+(i+1)*st, y, 0))
+                s.quad("glass", p+Z*lo, q+Z*lo, q+Z*hi, p+Z*hi)
 
 
 def borrow_references(buildings):

@@ -12,6 +12,7 @@ import sys
 
 import numpy as np
 
+sys.path.insert(0, __import__('os').path.dirname(__file__))      # -I drops the script folder
 import facade_auto as fa
 
 STEP, INSET = 1.5, .8
@@ -32,6 +33,23 @@ def wall_tops(a, b, ground):
     return [round(float(v), 2) for v in t*L], [round(float(v), 2) for v in zm]
 
 
+def roof_grid(ring, ground, step=1.0):
+    """LiDAR roof heightfield over the footprint (1 m cells, 3x3 median, 0.25 m steps) so crowns, setbacks and
+    sloped tops keep their measured shape. Cells outside the footprint are None."""
+    xs, ys = np.array(ring).T
+    x0, y0 = float(xs.min()), float(ys.min())
+    nx, ny = int((xs.max()-x0)/step)+1, int((ys.max()-y0)/step)+1
+    gx, gy = np.meshgrid(x0+(np.arange(nx)+.5)*step, y0+(np.arange(ny)+.5)*step)
+    z = fa.dsm(gx.ravel(), gy.ravel()).reshape(ny, nx)
+    inn = fa.inside(ring, gx.ravel(), gy.ravel()).reshape(ny, nx)
+    z = np.where(np.isfinite(z), z, ground)
+    zp = np.pad(z, 1, mode="edge")
+    med = np.median(np.stack([zp[i:i+ny, j:j+nx] for i in range(3) for j in range(3)]), 0)
+    med = np.round(med/.25)*.25
+    rows = [[round(float(v), 2) if ok else None for v, ok in zip(r, m)] for r, m in zip(med, inn)]
+    return dict(x0=x0, y0=y0, step=step, z=rows)
+
+
 def main():
     tag, fids = sys.argv[1], [int(a) for a in sys.argv[2:]]
     m = json.loads((fa.D/"Warsaw_visible_manifest.json").read_text())
@@ -46,7 +64,7 @@ def main():
         simple = fa.simplify(ring)
         walls, top = [], ground
         for i, (a, c) in enumerate(zip(simple, simple[1:]+simple[:1])):
-            if math.dist(a, c) < 3:
+            if math.dist(a, c) < .3:
                 continue
             s, z = wall_tops(a, c, ground)
             top = max(top, max(z))
@@ -57,7 +75,8 @@ def main():
             continue
         pitch = min(4.4, max(3.2, (top-ground)/floors))
         out.append(dict(fid=fid, floors=floors, ground=round(ground, 2), top=round(top, 2), pitch=round(pitch, 3),
-                        ring=[list(p) for p in simple], bdot_ring=[list(p) for p in ring], walls=walls))
+                        ring=[list(p) for p in simple], bdot_ring=[list(p) for p in ring], walls=walls,
+                        roof=roof_grid(ring, ground)))
         print(fid, "floors", floors, "H %.1f" % (top-ground), "pitch %.2f" % pitch, "walls", len(walls), flush=True)
     (fa.D/f"facade_towers_{tag}.json").write_text(json.dumps(dict(towers=out)))
     print("towers", len(out), flush=True)
