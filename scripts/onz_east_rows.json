@@ -1,0 +1,160 @@
+{
+  "base": "ONZ_parking.blend",
+  "tile_size": 512,
+  "raw_samples": 80,
+  "profile": "residential_slabs",
+  "walls": "ONZ_pair_v3_geometry.json",
+  "cloud": "ONZ_sw.csv",
+  "origin": "data/work/onz/box.json",
+  "bounds": [
+    -336,
+    -239,
+    -133,
+    -118
+  ],
+  "fit": "ONZ_east_rows_fit.json",
+  "detail_m": 118,
+  "reuse": "North slab | west",
+  "evidence": "GUGiK 2025 LiDAR ONZ_sw.csv. Warsaw / MGGP Aero 2022 W.jpeg, crop pixels. South end fits and shared east side spans.",
+  "estimates": "Six staggered bays per floor. Pier centres from phase of LiDAR returns. Inferred pane subdivisions, parapets, reveals, colour, screen and frame dimensions. Upper survey bulges tucked behind glass.",
+  "review": {
+    "1999": {
+      "name": "SW 1",
+      "photo": [
+        4950,
+        755,
+        5420,
+        1450
+      ],
+      "rows": 12,
+      "bays": 6
+    },
+    "2005": {
+      "name": "SW 2",
+      "photo": [
+        5180,
+        1460,
+        5660,
+        2120
+      ],
+      "rows": 12,
+      "bays": 6
+    },
+    "2012": {
+      "name": "SW 3",
+      "photo": [
+        5410,
+        2140,
+        5900,
+        2800
+      ],
+      "rows": 12,
+      "bays": 6
+    },
+    "2020": {
+      "name": "SW 4",
+      "photo": [
+        5630,
+        2830,
+        6100,
+        3450
+      ],
+      "rows": 12,
+      "bays": 6
+    }
+  },
+  "preserve": {
+    "WFC | recessed west windows": 216,
+    "R1 | south curtain": 396,
+    "R1 | west curtain": 372,
+    "Q22 | west | glazing": 550,
+    "Q22 | southeast | glazing": 462,
+    "Q22 | northeast | glazing": 528,
+    "South slab | west": 840,
+    "North slab | west": 750,
+    "West south | west": 750,
+    "West north | west": 750,
+    "Middle slab | west": 840,
+    "SW 1 | south": 72,
+    "SW 2 | south": 72,
+    "SW 3 | south": 72,
+    "SW 4 | south": 72
+  },
+  "default_view": "detail",
+  "views": {
+    "detail": {
+      "aim": [
+        -199,
+        -170,
+        21
+      ],
+      "offset": [
+        35,
+        7,
+        5
+      ],
+      "lens": 29,
+      "light": [
+        -0.9,
+        -0.63,
+        -0.52
+      ]
+    },
+    "short": {
+      "aim": [
+        -146,
+        -150,
+        22
+      ],
+      "offset": [
+        39,
+        8,
+        11
+      ],
+      "lens": 32,
+      "light": [
+        -0.9,
+        -0.63,
+        -0.52
+      ]
+    },
+    "row": {
+      "aim": [
+        -220,
+        -180,
+        21
+      ],
+      "offset": [
+        122,
+        -98,
+        97
+      ],
+      "lens": 30,
+      "light": [
+        -0.9,
+        -0.63,
+        -0.52
+      ]
+    },
+    "pair": {
+      "aim": [
+        -259,
+        -190,
+        23
+      ],
+      "offset": [
+        68,
+        -65,
+        56
+      ],
+      "lens": 32,
+      "light": [
+        -0.86,
+        -0.56,
+        -0.52
+      ]
+    }
+  },
+  "pattern": "staggered",
+  "family": "ONZ_plant_families.json"
+}

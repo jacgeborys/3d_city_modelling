@@ -1,0 +1,10 @@
+{
+  "base": "ONZ_sw.blend",
+  "profile": "round_curtain",
+  "preserve": {"WFC | recessed west windows": 216, "R1 | south curtain": 396, "R1 | west curtain": 372, "Q22 | west | glazing": 550, "Q22 | southeast | glazing": 462, "Q22 | northeast | glazing": 528, "South slab | west": 840, "North slab | west": 750, "West south | west": 750, "West north | west": 750, "Middle slab | west": 840, "SW 1 | south": 72, "SW 2 | south": 72, "SW 3 | south": 72, "SW 4 | south": 72},
+  "evidence": "GUGiK 2025 Rondo1_points.csv. City of Warsaw / MGGP Aero 2022 S.jpeg and W.jpeg. Original floor grid and six finishes from Rondo1_curtain.",
+  "estimates": "Nominal 1.50 m bays, mullion phase, returns, nose trim, shadow boxes and coatings inferred. Sparse east glass returns. East layout and plant screens estimated from W.jpeg and roof edge. North lift bay count, roof cladding and blade profile inferred. Podium and south centre retained.",
+  "default_view": "tower",
+  "views": {"detail": {"aim": [88, 4, 104], "offset": [-31, 27, 13], "lens": 39, "light": [0.82, -0.6, -0.52], "portrait": false}, "nose": {"aim": [91, 6, 128], "offset": [-6, 34, 11], "lens": 40, "light": [-0.95, -0.35, -0.65], "portrait": false}, "tower": {"aim": [101, -25, 100], "offset": [-115, 150, 56], "lens": 31, "light": [0.82, -0.6, -0.52], "portrait": true}, "east": {"aim": [105, -28, 100], "offset": [174, -38, 65], "lens": 30, "light": [-0.95, -0.35, -0.65], "portrait": true}, "roof": {"aim": [93, 1, 152], "offset": [-22, 53, 30], "lens": 37, "light": [0.82, -0.6, -0.52]}}
+}
+

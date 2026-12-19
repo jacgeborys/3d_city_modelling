@@ -1,0 +1,24 @@
+{
+  "base": "ONZ_slabs.blend",
+  "profile": "residential_slabs",
+  "walls": "ONZ_pair_v3_geometry.json",
+  "cloud": "ONZ_west.csv",
+  "origin": "data/work/onz/box.json",
+  "bounds": [-329,-50,-244,230],
+  "fit": "ONZ_west_fit.json",
+  "template": {"file":"ONZ_slabs_fit_v2.json","id":"1383","z_range":[4,46]},
+  "detail_m": 118,
+  "reuse": "North slab | west",
+  "evidence": "GUGiK 2025 LiDAR. Warszawa / MGGP Aero 2022 N.jpeg for roof, orientation and repetition only. Pixel rectangles [left,top,right,bottom].",
+  "estimates": "West faces. Recess, pane subdivisions, parapets, depth, end margins and colours inferred from the reviewed north slab. Oblique is shadowed.",
+  "review": {
+    "134": {"name":"West south", "start":[-295.28,44.84], "end":[-271.78,-41.16], "photo":[2780,2520,3350,4450], "rows":15,"first_band":5.95,"bays":[3,7]},
+    "216": {"name":"West north", "start":[-316.78,214.34], "end":[-292.78,128.84], "photo":[2450,300,3220,2250], "rows":15,"first_band":6.05,"bays":[3,7]}
+  },
+  "preserve": {"WFC | recessed west windows":216, "R1 | south curtain":396, "R1 | west curtain":372, "Q22 | west | glazing":550, "Q22 | southeast | glazing":462, "Q22 | northeast | glazing":528, "South slab | west":840, "North slab | west":750},
+  "default_view":"detail",
+  "views": {
+    "detail":{"aim":[-283,2,32],"offset":[-28,-5,9],"lens":30,"light":[0.85,0.65,-0.6]},
+    "west":{"aim":[-293,88,22],"offset":[-225,50,175],"lens":30,"light":[0.85,0.65,-0.6]}
+  }
+}

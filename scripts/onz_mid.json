@@ -1,0 +1,18 @@
+{
+  "base": "ONZ_crowns.blend",
+  "profile": "residential_slabs",
+  "walls": "ONZ_pair_v3_geometry.json",
+  "cloud": "ONZ_mid.csv",
+  "origin": "data/work/onz/box.json",
+  "bounds": [-177, 105, -55, 230],
+  "fit": "ONZ_mid_fit.json",
+  "detail_m": 118,
+  "reuse": "North slab | west",
+  "evidence": "GUGiK 2025 LiDAR and Warszawa / MGGP Aero 2022 E.jpeg. Pixel bounds [left,top,right,bottom].",
+  "estimates": "Inferred pane subdivisions, parapet and reveal depths, colour and end margins from the south slab pattern. Only west side.",
+  "review": {"459": {"name": "Middle slab", "start": [-162.28, 199.34], "end": [-139.78, 117.84], "above": [4665], "z_range": [4, 46], "photo": [4100, 8000, 5350, 8950], "rows": 15, "first_band": 6.4, "bays": [10, 4]}},
+  "preserve": {"WFC | recessed west windows": 216, "R1 | south curtain": 396, "R1 | west curtain": 372, "Q22 | west | glazing": 550, "Q22 | southeast | glazing": 462, "Q22 | northeast | glazing": 528, "South slab | west": 840, "North slab | west": 750, "West south | west": 750, "West north | west": 750},
+  "default_view": "detail",
+  "views": {"detail": {"aim": [-146, 145, 27], "offset": [-36, -4, 9], "lens": 29, "light": [0.85, 0.65, -0.6]}, "block": {"aim": [-149, 158, 24], "offset": [-78, -40, 42], "lens": 29, "light": [0.85, 0.65, -0.6]}}
+}
+

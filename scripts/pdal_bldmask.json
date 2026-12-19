@@ -1,0 +1,6 @@
+{"pipeline":[
+ {"type":"readers.las","filename":"D:/QGIS/flight_animation/data/raw/lidar_2025/*.laz"},
+ {"type":"filters.crop","bounds":"([635127,635827],[486388,487088])"},
+ {"type":"filters.range","limits":"Classification[6:6]"},
+ {"type":"writers.gdal","filename":"D:/QGIS/flight_animation/data/work/bld_count_05.tif","resolution":0.5,"output_type":"count","dimension":"Z","gdalopts":"COMPRESS=DEFLATE","override_srs":"EPSG:2180"}
+]}

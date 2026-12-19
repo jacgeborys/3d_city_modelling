@@ -1,0 +1,24 @@
+{
+  "base": "Q22_glass.blend",
+  "profile": "residential_slabs",
+  "walls": "ONZ_pair_v3_geometry.json",
+  "cloud": "ONZ_slabs.csv",
+  "origin": "data/work/onz/box.json",
+  "bounds": [-7,117,97,364],
+  "fit": "ONZ_slabs_fit_v2.json",
+  "detail_m": 118,
+  "evidence": "GUGiK 2025 LiDAR and Warszawa / MGGP Aero 2022 oblique E.jpeg. Pixel rectangles [left,top,right,bottom].",
+  "estimates": "West faces only. Fit to LiDAR bands, photo reviewed. Pane subdivisions, rails, projection, finishes and end margins inferred. Lowest level excluded.",
+  "review": {
+    "1644": {"name":"South slab", "start":[2.22,216.84], "end":[24.72,133.34], "photo":[3890,5990,5140,6920], "rows":15, "first_band":6.1, "bays":[10,4]},
+    "1383": {"name":"North slab", "start":[45.72,348.84], "end":[68.72,264.84], "photo":[670,2540,2850,4470], "rows":15, "first_band":5.9, "bays":[3,7]}
+  },
+  "preserve": {"WFC | recessed west windows":216, "R1 | south curtain":396, "R1 | west curtain":372, "Q22 | west | glazing":550, "Q22 | southeast | glazing":462, "Q22 | northeast | glazing":528},
+  "default_view": "south",
+  "views": {
+    "detail": {"aim":[13,175,27], "offset":[-19,-23,6], "lens":44, "light":[0.64,0.95,-0.65]},
+    "south": {"aim":[13,175,26], "offset":[-77,-20,22], "lens":24, "light":[0.9,0.6,-0.6]},
+    "north": {"aim":[54,320,23], "offset":[-55,33,23], "lens":18, "light":[0.9,0.6,-0.6]},
+    "district": {"aim":[31,222,21], "offset":[-104,-150,175], "lens":28, "light":[0.9,0.6,-0.6]}
+  }
+}

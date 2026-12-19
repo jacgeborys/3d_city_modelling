@@ -1,0 +1,44 @@
+{
+  "base": "ONZ_profiles.blend",
+  "profile": "residential_slabs",
+  "pattern": "fixed_panels",
+  "family": "ONZ_east_rows_fit.json",
+  "walls": "ONZ_pair_v3_geometry.json",
+  "cloud": "ONZ_sw.csv",
+  "origin": "data/work/onz/box.json",
+  "fit": "ONZ_panel_west_fit.json",
+  "reuse": "North slab | west",
+  "detail_m": 118,
+  "tile_size": 512,
+  "raw_samples": 48,
+  "evidence": "GUGiK 2025 LiDAR and opposite-side fitted floor levels. E.jpeg shows alternating piers on SW 3 and 4.",
+  "estimates": "Fixed opening sizes, pane splits, trim and sill depths inferred. SW 1 and 2 use the repeated family layout.",
+  "template": {
+    "bay": 5.75,
+    "bays": 6,
+    "rows": 12,
+    "openings": {
+      "wide": {"width": 2.92, "sill": 1.24, "height": 1.39, "lights": [0.92, 1.08, 0.92]},
+      "tall": {"width": 1.6, "sill": 0.74, "height": 1.89, "lights": [0.65, 0.95]}
+    },
+    "courses": [
+      [["wide",0.58],["tall",3.78]],
+      [["wide",0.06],["tall",3.97]]
+    ]
+  },
+  "review": {
+    "2002": {"name":"SW 1","next":1996,"opposite":"1999","photo":"family transfer"},
+    "2008": {"name":"SW 2","next":2009,"opposite":"2005","photo":"family transfer"},
+    "2015": {"name":"SW 3","next":2016,"opposite":"2012","photo":"E.jpeg"},
+    "2023": {"name":"SW 4","next":2017,"opposite":"2020","photo":"E.jpeg"}
+  },
+  "preserve": {
+    "SW 1 | east":324, "SW 2 | east":324, "SW 3 | east":324, "SW 4 | east":288,
+    "SW 1 | south":72, "SW 2 | south":72, "SW 3 | south":72, "SW 4 | south":72
+  },
+  "default_view":"detail",
+  "views":{
+    "detail":{"aim":[-217,-175,21],"offset":[-31,-12,5],"lens":29,"light":[0.86,0.37,-0.65]},
+    "row":{"aim":[-242,-187,17],"offset":[-87,-102,74],"lens":30,"light":[0.86,0.37,-0.65]}
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "base": "ONZ_round.blend",
+  "profile": "roof_plant",
+  "crowns": "ONZ_crowns.json",
+  "curtain": "ONZ_round.json",
+  "evidence": "Upper surfaces and mast coordinates from the 2025 survey in the base scene. Deck levels and local orientations selected from the terrace edges.",
+  "estimates": "Rectilinear plant rooms, antenna housings, screening, vents, fans, colours and spacing are inferred. Keep survey roofs below the selected decks.",
+  "roofs": [
+    {"tower":"Q22", "angle":15, "deck":154.25},
+    {"tower":"WFC", "angle":20, "deck":142.25},
+    {"tower":"Rondo 1", "angle":20, "deck":154.25, "u_min":-16},
+    {"tower":"Rondo 1", "angle":20, "deck":157.48, "u_max":-16, "annex":true}
+  ],
+  "default_view":"q22",
+  "views":{
+    "q22":{"aim":[-12,288,156],"offset":[-55,-38,37],"lens":40,"light":[0.85,0.65,-0.65]},
+    "wfc":{"aim":[230,47,145],"offset":[-53,-41,43],"lens":38,"light":[0.85,0.65,-0.65]},
+    "roof":{"aim":[93,1,152],"offset":[-22,53,30],"lens":37,"light":[0.82,-0.6,-0.52]},
+    "rondo":{"aim":[105,-26,156],"offset":[55,27,43],"lens":34,"light":[-0.85,-0.45,-0.65]},
+    "skyline":{"aim":[92,123,100],"offset":[-480,-284,134],"lens":34,"light":[0.85,0.65,-0.65]}
+  }
+}

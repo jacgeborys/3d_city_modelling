@@ -1,0 +1,19 @@
+{
+  "base":"ONZ_west_slabs.blend",
+  "profile":"tower_crowns",
+  "default_view":"detail",
+  "geometry":"ONZ_pair_v3_geometry.json",
+  "datum":"data/work/onz/box.json",
+  "towers":[
+    {"name":"Rondo 1","xy":[103,-18],"cloud":"Rondo1_points.csv","cap":154.25,"radius":48},
+    {"name":"Q22","xy":[-11,295],"cloud":"ONZ_pair.csv","cap":146.75,"radius":43},
+    {"name":"WFC","xy":[220,58],"cloud":"ONZ_pair.csv","cap":139.25,"radius":54}
+  ],
+  "preserve":{"WFC | recessed west windows":216,"R1 | south curtain":396,"R1 | west curtain":372,"Q22 | west | glazing":550,"Q22 | southeast | glazing":462,"Q22 | northeast | glazing":528,"South slab | west":840,"North slab | west":750,"West south | west":750,"West north | west":750},
+  "views":{
+    "detail":{"aim":[102,-21,169],"offset":[-57,-85,30],"lens":36,"light":[0.85,0.65,-0.65]},
+    "q22":{"aim":[-12,292,169],"offset":[-82,-58,30],"lens":33,"light":[0.85,0.65,-0.65]},
+    "wfc":{"aim":[226,49,149],"offset":[-67,-49,36],"lens":34,"light":[0.85,0.65,-0.65]},
+    "skyline":{"aim":[92,123,100],"offset":[-480,-284,134],"lens":34,"light":[0.85,0.65,-0.65]}
+  }
+}

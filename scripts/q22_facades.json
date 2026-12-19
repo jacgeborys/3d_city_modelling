@@ -1,0 +1,32 @@
+{
+  "base": "Rondo1_lifts.blend",
+  "buildings": [
+    {
+      "name": "Q22",
+      "profile": "flush_glass",
+      "bay": 1.35,
+      "storey": 3.6,
+      "level_origin": 67.4,
+      "joint": 0.021,
+      "depth": 0.078,
+      "evidence": {
+        "module": "https://q22.com.pl/wynajem-powierzchni/wynajem-powierzchni---opis-budynku/",
+        "height_and_finish": "https://architektura.muratorplus.pl/warsztat/wiezowiec-q22-w-warszawie-aa-ftRW-Zw8M-GgdY.html",
+        "outline": "ONZ_pair_v3_geometry.json, existing survey faces. No wall-height LiDAR fit."
+      },
+      "estimates": "Grid phase, joint and slab sections, tint, end bay cuts and extension of the typical module to each selected face. One lite per module assumed.",
+      "faces": [
+        {"panel": "Q22 | west", "edge": [[-31.78,297.84],[-21.28,265.84]], "reviewed": true},
+        {"panel": "Q22 | southeast", "edge": [[-5.78,261.84],[4.72,287.84]], "reviewed": true},
+        {"panel": "Q22 | northeast", "edge": [[4.72,287.84],[-1.78,319.84]], "reviewed": true}
+      ]
+    }
+  ],
+  "preserve": {"WFC | recessed west windows":216, "R1 | south curtain":396, "R1 | west curtain":372},
+  "views": {
+    "detail": {"aim":[4.72,287.84,105], "offset":[24,-4,6], "lens":51},
+    "tower": {"aim":[-12,290,103], "offset":[217,-42,70], "lens":36, "portrait":true},
+    "west": {"aim":[-12,290,103], "offset":[-184,-104,65], "lens":34, "portrait":true, "light":[0.8,0.65,-0.65]},
+    "area": {"camera":"Q22 | east"}
+  }
+}

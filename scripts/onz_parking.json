@@ -1,0 +1,24 @@
+{
+  "base":"ONZ_plant.blend", "profile":"parking", "detail_m":92,
+  "source":"data/work/onz/ortho_10cm.jpg",
+  "estimates":"Manually read centre pixels, heading degrees, closest shape and approximate sRGB paint. Parked cars only. Original Praga meshes.",
+  "pixels_per_m":10, "origin_px":[3500,3500],
+  "cars":[
+    [2231,5062,86,"Saloon","245aa0"],
+    [2229,5112,95,"Compact","228baf"],
+    [2217,5164,103,"Crossover","c6d0d5"],
+    [2205,5211,105,"Compact","d2d3d5"],
+    [2184,5271,109,"Compact","a5acb4"],
+    [2165,5315,110,"Saloon","2f434a"],
+    [2148,5362,110,"Estate","a9abb1"],
+    [1940,5683,-110,"Compact","dddede"],
+    [1919,5727,-110,"Saloon","292e37"],
+    [1900,5780,-110,"Estate","2e3844"],
+    [1885,5835,-110,"Crossover","9b9ba0"]
+  ],
+  "default_view":"street",
+  "views":{
+    "street":{"aim":[-131,-172,0],"offset":[-18,-18,14],"lens":34,"light":[0.85,0.65,-0.65]},
+    "south":{"aim":[-159,-226,0],"offset":[14,12,10],"lens":32,"light":[0.85,0.65,-0.65]}
+  }
+}

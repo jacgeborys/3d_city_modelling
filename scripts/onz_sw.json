@@ -1,0 +1,18 @@
+{
+  "base": "ONZ_mid.blend",
+  "profile": "residential_slabs",
+  "walls": "ONZ_pair_v3_geometry.json",
+  "cloud": "ONZ_sw.csv",
+  "origin": "data/work/onz/box.json",
+  "bounds": [-336, -239, -133, -118],
+  "fit": "ONZ_sw_fit.json",
+  "detail_m": 118,
+  "reuse": "North slab | west",
+  "evidence": "GUGiK 2025 LiDAR and Warszawa / MGGP Aero 2022 N.jpeg. Pixel bounds [left,top,right,bottom].",
+  "estimates": "Paired balconies on south ends. Estimated glass subdivisions, frame and rail profiles, colour, recess and end margins. Partial occlusion in N.jpeg on western pair.",
+  "review": {"2000": {"name": "SW 1", "start": [-315.78, -231.66], "end": [-297.78, -225.16], "adjacent": 2001, "photo": [2345, 6110, 2675, 6790], "rows": 12, "first_band": 3.7, "z_range": [2.5, 36], "bays": [2]}, "2006": {"name": "SW 2", "start": [-263.28, -211.66], "end": [-245.28, -205.16], "adjacent": 2007, "photo": [3025, 5870, 3355, 6550], "rows": 12, "first_band": 3.7, "z_range": [2.5, 36], "bays": [2]}, "2013": {"name": "SW 3", "start": [-210.78, -191.66], "end": [-192.78, -185.16], "adjacent": 2014, "photo": [3695, 5620, 4025, 6300], "rows": 12, "first_band": 3.7, "z_range": [2.5, 36], "bays": [2]}, "2021": {"name": "SW 4", "start": [-158.28, -172.16], "end": [-140.28, -165.66], "adjacent": 2022, "photo": [4385, 5400, 4715, 6080], "rows": 12, "first_band": 3.7, "z_range": [2.5, 36], "bays": [2]}},
+  "preserve": {"WFC | recessed west windows": 216, "R1 | south curtain": 396, "R1 | west curtain": 372, "Q22 | west | glazing": 550, "Q22 | southeast | glazing": 462, "Q22 | northeast | glazing": 528, "South slab | west": 840, "North slab | west": 750, "West south | west": 750, "West north | west": 750, "Middle slab | west": 840},
+  "default_view": "detail",
+  "views": {"detail": {"aim": [-150, -169, 24], "offset": [-11, -26, 9], "lens": 34, "light": [0.47, 0.84, -0.63]}, "row": {"aim": [-227, -197, 22], "offset": [65, -174, 116], "lens": 35, "light": [0.47, 0.84, -0.63]}, "high": {"aim": [-227, -197, 22], "offset": [41, -98, 142], "lens": 28, "light": [0.47, 0.84, -0.63]}, "pair": {"aim": [-173, -170, 21], "offset": [48, -59, 31], "lens": 32, "light": [-0.25, 0.93, -0.7]}},
+  "pattern": "paired_balconies"
+}

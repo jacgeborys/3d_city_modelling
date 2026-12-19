@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^compact$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if test -f README.md; then head -n 9 README.md | grep -E '^(Resume from |Next, )' | head -n 2 | cut -c 1-144; fi",
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -Command \"if (Test-Path -LiteralPath README.md) { Get-Content -LiteralPath README.md -Encoding UTF8 -TotalCount 9 | Where-Object { $_ -match '^(Resume from |Next, )' } | Select-Object -First 2 | ForEach-Object { $_.Substring(0,[Math]::Min(144,$_.Length)) } }\"",
+            "additionalContextLimit": 96,
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

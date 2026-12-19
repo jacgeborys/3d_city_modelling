@@ -1,0 +1,6 @@
+{"pipeline":[
+ {"type":"readers.las","filename":"D:/QGIS/flight_animation/data/work/points_rgb.laz"},
+ {"type":"filters.decimation","step":3},
+ {"type":"filters.transformation","matrix":"1 0 0 -635477 0 1 0 -486738 0 0 1 -104 0 0 0 1"},
+ {"type":"writers.ply","filename":"D:/QGIS/flight_animation/data/work/points_rgb_dec3.ply","storage_mode":"little endian","dims":"X,Y,Z,Red,Green,Blue"}
+]}

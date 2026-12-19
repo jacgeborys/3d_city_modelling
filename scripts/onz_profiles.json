@@ -1,0 +1,235 @@
+{
+  "base": "ONZ_district.blend",
+  "profile": "profiles",
+  "default_view": "detail",
+  "tile_size": 512,
+  "raw_samples": 48,
+  "views": {
+    "detail": {
+      "aim": [
+        82,
+        214,
+        81
+      ],
+      "offset": [
+        -61,
+        336,
+        145
+      ],
+      "lens": 36,
+      "light": [
+        0.3,
+        -0.87,
+        -0.75
+      ]
+    },
+    "slabs": {
+      "aim": [
+        72,
+        308,
+        23
+      ],
+      "offset": [
+        100,
+        8,
+        62
+      ],
+      "lens": 33,
+      "light": [
+        -0.7,
+        0.45,
+        -0.75
+      ]
+    },
+    "district": {
+      "aim": [
+        10,
+        23,
+        41
+      ],
+      "offset": [
+        -499,
+        -289,
+        388
+      ],
+      "lens": 36,
+      "light": [
+        0.85,
+        0.65,
+        -0.75
+      ]
+    }
+  },
+  "palettes": {
+    "ribbon": {
+      "wall": [
+        0.093,
+        0.104,
+        0.129
+      ],
+      "frame": [
+        0.138,
+        0.157,
+        0.18
+      ],
+      "spandrel": [
+        0.103,
+        0.122,
+        0.147
+      ],
+      "glass": [
+        [
+          0.087,
+          0.133,
+          0.16
+        ],
+        [
+          0.109,
+          0.154,
+          0.179
+        ],
+        [
+          0.067,
+          0.109,
+          0.133
+        ]
+      ]
+    },
+    "slab": {
+      "wall": [
+        0.389,
+        0.396,
+        0.365
+      ],
+      "frame": [
+        0.31,
+        0.326,
+        0.306
+      ],
+      "spandrel": [
+        0.418,
+        0.421,
+        0.382
+      ],
+      "glass": [
+        [
+          0.057,
+          0.087,
+          0.104
+        ],
+        [
+          0.118,
+          0.143,
+          0.151
+        ]
+      ]
+    },
+    "office": {
+      "wall": [
+        0.439,
+        0.463,
+        0.445
+      ],
+      "frame": [
+        0.505,
+        0.521,
+        0.491
+      ],
+      "spandrel": [
+        0.56,
+        0.576,
+        0.546
+      ],
+      "glass": [
+        [
+          0.06,
+          0.104,
+          0.13
+        ],
+        [
+          0.105,
+          0.152,
+          0.181
+        ]
+      ]
+    }
+  },
+  "buildings": [
+    {
+      "name": "Q22 upper walls",
+      "type": "flush_glass",
+      "palette": "q22",
+      "select": {
+        "ids": [
+          7941,
+          7942,
+          7979
+        ]
+      },
+      "expected": 3,
+      "bay": 1.35,
+      "floor": 3.6,
+      "origin": 67.4,
+      "evidence": "Existing Q22 schedule and surveyed walls. Transfer the reviewed 1.35 × 3.60 m module. End cuts are estimated.",
+      "donor": "Q22_glass"
+    },
+    {
+      "name": "Northeast tower",
+      "type": "curtain",
+      "palette": "ribbon",
+      "select": {
+        "centre": [
+          230,
+          272
+        ],
+        "radius": 39,
+        "mid_z": 86,
+        "min_area": 1000
+      },
+      "expected": 6,
+      "bay": 1.52,
+      "floor": 3.4,
+      "origin": 20.9,
+      "joint": 0.032,
+      "band": 0.39,
+      "evidence": "Six connected survey walls. 3.36 and 3.44 m image peaks on east oblique projections 3981 and 3982. Bay width and floor phase inferred."
+    },
+    {
+      "name": "Residential slab east walls",
+      "type": "punched",
+      "palette": "slab",
+      "select": {
+        "opposite": [
+          134,
+          216,
+          1383,
+          1644
+        ]
+      },
+      "expected": 4,
+      "bay": 3.02,
+      "floor": 2.762,
+      "origin": 6,
+      "pier": 0.35,
+      "window_height": 1.42,
+      "evidence": "East-wall obliques and 2.756–2.772 m LiDAR pitches from four opposite west faces. The repeated width, sill and horizontal phase are estimated."
+    },
+    {
+      "name": "Northwest office strip",
+      "type": "punched",
+      "palette": "office",
+      "select": {
+        "ids": [
+          1511
+        ]
+      },
+      "expected": 1,
+      "bay": 1.88,
+      "floor": 3.68,
+      "origin": 6.25,
+      "pier": 0.23,
+      "window_height": 1.94,
+      "evidence": "Rectified N export wall 1511. 3.68 m row spacing and 1.92 m bay peak. Window height, tint and grid phase inferred."
+    }
+  ]
+}

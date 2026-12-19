@@ -1,0 +1,13 @@
+# Large / generated / local-only
+data/
+output/
+*.blend
+*.blend1
+*.pt
+*.laz
+*.las
+*.tif
+*.ply
+__pycache__/
+*.pyc
+.idea/
