@@ -16,7 +16,7 @@ import psutil
 ROOT = Path(__file__).resolve().parents[1]
 D = ROOT/"output/diagnostics"
 OUT = D/"auto_city"
-RESERVE = 4*2**30
+RESERVE = int(1.5*2**30)   # user-approved floor (19 Dec 2026)
 
 
 def chunks(fids, size):

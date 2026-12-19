@@ -59,7 +59,7 @@ def run(mode, manifest, tag, shots):
         for path in targets:
             check(not path.exists(), f"Choose a fresh tag. Found {path}")
     low = available_gib()
-    floor = float(os.environ.get("ONZ_MIN_FREE_GIB", "4.1"))   # user may lower the guard for unattended runs
+    floor = float(os.environ.get("ONZ_MIN_FREE_GIB", "1.5"))   # user allowed a 1.5 GiB floor (19 Dec 2026)
     check(low >= (5 if verify else 5.75)-(4.1-floor), f"Low free RAM for Blender ({low:.2f} GiB)")
     logs = OUT / "logs"
     logs.mkdir(exist_ok=True)

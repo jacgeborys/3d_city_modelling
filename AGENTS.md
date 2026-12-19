@@ -19,7 +19,7 @@
 
 ## Project constraints
 - Announce files before writing. Use new output names, preserve original data and scenes, and confirm destructive actions. Git repo: github.com/jacgeborys/3d_city_modelling (main). Commit code and docs only; data/, output/, *.blend and *.pt are gitignored.
-- Prefer local official data. Label inferred details. Ask before bulk downloads with volume and timing estimates. Keep about 4 GB of RAM free.
+- Prefer local official data. Label inferred details. Ask before bulk downloads with volume and timing estimates. RAM guard: keep about 1.5 GiB free (user lowered it from 4 GB on 19 Dec 2026; ONZ_MIN_FREE_GIB overrides).
 - For ONZ imagery use the highest verified zoom per layer. Probe with scripts/onz_zoom.py first. The legacy fetch_ukosne.py assumes z21. A network error leaves the maximum unknown.
 - Preserve measured silhouettes. Plausible rectilinear rooftop equipment and reused realistic car models are welcome.
 - Work on stills until the user explicitly approves the camera path and video. Use absolute Blender output paths. Never prepend QGIS bin to PATH.
