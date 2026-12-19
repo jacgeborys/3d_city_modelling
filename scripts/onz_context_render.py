@@ -466,7 +466,7 @@ def main(manifest, tag, mode, *views):
     scene.cycles.use_auto_tile = True
     scene.cycles.tile_size = 256
     scene.render.use_simplify = True
-    scene.cycles.texture_limit_render = "2048" if mode == "preview" else "4096"
+    scene.cycles.texture_limit_render = "2048" if mode == "preview" else spec.get("texture_limit", "4096")   # big scenes: cap RAM
     scene.render.use_persistent_data = False
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 3
