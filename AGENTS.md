@@ -18,7 +18,7 @@
 - If Python appears missing, check `whoami`, `py -0p`, PATH and direct executable access first. CodexSandboxOffline previously saw the PATH entries but could not read the executables. Recheck after permission changes before suggesting installation or switching methods.
 
 ## Project constraints
-- Announce files before writing. Use new output names, preserve original data and scenes, and confirm destructive actions. This folder has no Git repository.
+- Announce files before writing. Use new output names, preserve original data and scenes, and confirm destructive actions. Git repo: github.com/jacgeborys/3d_city_modelling (main). Commit code and docs only; data/, output/, *.blend and *.pt are gitignored.
 - Prefer local official data. Label inferred details. Ask before bulk downloads with volume and timing estimates. Keep about 4 GB of RAM free.
 - For ONZ imagery use the highest verified zoom per layer. Probe with scripts/onz_zoom.py first. The legacy fetch_ukosne.py assumes z21. A network error leaves the maximum unknown.
 - Preserve measured silhouettes. Plausible rectilinear rooftop equipment and reused realistic car models are welcome.
