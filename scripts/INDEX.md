@@ -24,6 +24,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `onz_glass.py` (104) Match survey edges once, then texture only the selected wall panels. imports -> rondo1_study · used by <- onz_study
 - `onz_landmarks.py` (569) Spektrum, WFC and SKYSAWA, rebuilt on a copy of the Q22 September still. imports -> onz_q22 · used by <- onz_context_render, onz_twarda4
 - `onz_palace.py` (95) Aerial Palace silhouette fitted to the 2025 Warsaw_Centre_palace point crop. · used by <- onz_context_render
+- `onz_palace2.py` Palace of Culture v2 builder (manifest key palace): LiDAR plateaus with exposed-band facades, lesenes, attics, pinnacles; parametric upper tower, dials and spire. imports -> onz_pzu, onz_q22 · used by <- onz_context_render
+- `onz_palace_fit.py` Offline Palace fit (system Python; PDAL crop of 2 LAZ sheets): plateau loops, exposed runs, shaft and tower profile -> Palace_fit.json.
 - `onz_panel_grid.py` (154) Fit a staggered three-light panel family to the rectified Warsaw E z21 crops. imports -> onz_windows · used by <- onz_window_tiles
 - `onz_panel_west.py` (77) Fit reviewed panel families using the opposite wall's surveyed floor grid. imports -> onz_slabs
 - `onz_parking.py` (133) Shared Praga vehicle meshes on surveyed ONZ terrain, with camera-driven detail. imports -> praga_vehicles, roof_plant · used by <- facade_batch

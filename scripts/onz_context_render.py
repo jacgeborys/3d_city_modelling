@@ -272,6 +272,9 @@ def build(scene, manifest_path):
 
 
 def verify(scene):
+    if "Palace v2 faces" in scene:
+        from onz_palace2 import verify as check_palace
+        check_palace(scene)
     if "Auto facade buildings" in scene:
         from onz_facade_auto import verify as check_auto
         check_auto(scene)
@@ -294,7 +297,8 @@ def verify(scene):
     if "Estimated cars" in scene:
         assert len(bpy.data.collections["cars"].objects)==scene["Estimated cars"]>0
     if "Estimated crowns" in scene:
-        assert len(scene.objects["Palace | Congress Hall and wing roofs"].data.polygons)==scene["Palace roof faces"]
+        if "Palace v2 faces" not in scene:      # v2 replaces the v1 Palace and its roofs
+            assert len(scene.objects["Palace | Congress Hall and wing roofs"].data.polygons)==scene["Palace roof faces"]
         assert len(bpy.data.collections["Broadleaf trees"].objects)==scene["Estimated crowns"]>0
         print("Verified packed trees",scene["Estimated crowns"],flush=True)
     if "Afternoon details" in scene:
@@ -308,7 +312,7 @@ def verify(scene):
     blocks = [obj for obj in collection.objects if obj.name.startswith("Blocks | Windows and roofs")]
     assert len(collection.objects) == 2 + len(blocks) + int("Warsaw | Palace of Culture" in collection.objects)
     if "Geometric panes" in collection:
-        assert "Warsaw | Palace of Culture" in collection.objects
+        assert "Warsaw | Palace of Culture" in collection.objects or "Palace v2 faces" in scene
         assert len(collection["Reviewed IDs"])>0
         if scene.get("Verified ONZ panels"):
             report=json.loads((OUT/"diagnostics/ONZ_panel_z21.json").read_text())
@@ -374,7 +378,7 @@ def main(manifest, tag, mode, *views):
     if mode == "stills":
         assert Path(bpy.data.filepath).resolve() == target
         cameras = {v: scene.objects["Warsaw | " + v] for v in views}
-    elif spec.get("landmark_study") or spec.get("twarda4") or spec.get("pzu") or spec.get("auto_facades"):
+    elif spec.get("landmark_study") or spec.get("twarda4") or spec.get("pzu") or spec.get("auto_facades") or spec.get("palace"):
         assert Path(bpy.data.filepath).resolve()==(OUT/spec["base"]).resolve()
         cameras = {v: scene.objects["Warsaw | " + v] for v in spec["views"]
                    if v not in spec["still_cameras"]}
@@ -393,6 +397,9 @@ def main(manifest, tag, mode, *views):
         if spec.get("auto_facades"):
             from onz_facade_auto import build as add_auto
             add_auto(scene,Path(manifest).parent,spec["auto_facades"])
+        if spec.get("palace"):
+            from onz_palace2 import build as add_palace
+            add_palace(scene,Path(manifest).parent,spec["palace"])
     else:
         build(scene, Path(manifest))
         if Path(bpy.data.filepath).stem=="ONZ_panel_z21":
