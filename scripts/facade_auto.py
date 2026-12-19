@@ -143,7 +143,9 @@ def roof_parts(ring, roof, step=.5):
         x, y, wd, ht, area = st[k]
         if area*step*step < 2 or area > .2*inn.sum() or area < .45*wd*ht:
             continue
-        h = float(np.percentile(z[lab == k], 70))
+        h = float(np.nanpercentile(z[lab == k], 70))
+        if not np.isfinite(h):
+            continue
         u0, u1 = U[0, x]-step/2, U[0, x+wd-1]+step/2
         v0, v1 = V[y, 0]-step/2, V[y+ht-1, 0]+step/2
         out.append(dict(corners=[[round(u*ux+v*vx, 2), round(u*uy+v*vy, 2)] for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))],

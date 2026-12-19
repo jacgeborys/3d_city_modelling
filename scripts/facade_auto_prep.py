@@ -43,7 +43,7 @@ def mercator():
     for s in (src, dst):
         s.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
     tr = osr.CoordinateTransformation(src, dst)
-    xs, ys = np.meshgrid(np.linspace(-1600, 900, 26), np.linspace(-1200, 900, 22))
+    xs, ys = np.meshgrid(np.linspace(-1900, 2000, 40), np.linspace(-1400, 1900, 34))   # whole visible city
     xs, ys = xs.ravel(), ys.ravel()
     uv = np.array([tr.TransformPoint(OX+x, OY+y)[:2] for x, y in zip(xs, ys)])
     A = np.column_stack((np.ones_like(xs), xs, ys, xs*xs, xs*ys, ys*ys))

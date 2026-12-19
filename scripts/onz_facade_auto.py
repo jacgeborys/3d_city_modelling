@@ -108,6 +108,7 @@ class Builder:
     def __init__(self, s, rng):
         self.s, self.rng = s, rng
         self.measured_gf, self.gf_kind = 0, "shop"
+        self.far = False                         # far LOD: no frames, mullions, slab caps or balustrades
 
     def cell(self, w, k, x0, x1, z0, z1):
         s = self.s
@@ -118,6 +119,8 @@ class Builder:
         if k == 3:
             d = .5 if x1-x0 < 4.5 else d             # short bright runs below openings are balcony slabs
             w.panel("ledge", x0, x1, z0, z1, d)
+            if self.far:
+                return
             s.quad("ledge", w.p(x0, z1, 0), w.p(x1, z1, 0), w.p(x1, z1, d), w.p(x0, z1, d))
             s.quad("ledge", w.p(x0, z0, d), w.p(x1, z0, d), w.p(x1, z0, 0), w.p(x0, z0, 0))
             return
@@ -125,20 +128,27 @@ class Builder:
             # Glass inside a light frame (4 flat bars plus a mullion on wide openings), then the reveal.
             f, gd = .06, d+.01
             r = self.rng.random()
-            w.panel("blind" if r < .05 else "glass"+str(self.rng.randrange(4)), x0+f, x1-f, z0+f, z1-f, d)
-            w.panel("frame", x0, x1, z0, z0+f, gd); w.panel("frame", x0, x1, z1-f, z1, gd)
-            w.panel("frame", x0, x0+f, z0+f, z1-f, gd); w.panel("frame", x1-f, x1, z0+f, z1-f, gd)
-            if x1-x0 > 1.3:
-                xm = (x0+x1)/2
-                w.panel("frame", xm-f/2, xm+f/2, z0+f, z1-f, gd+.002)
+            glass = "blind" if r < .05 else "glass"+str(self.rng.randrange(4))
+            if self.far:
+                w.panel(glass, x0, x1, z0, z1, d)
+            else:
+                w.panel(glass, x0+f, x1-f, z0+f, z1-f, d)
+                w.panel("frame", x0, x1, z0, z0+f, gd); w.panel("frame", x0, x1, z1-f, z1, gd)
+                w.panel("frame", x0, x0+f, z0+f, z1-f, gd); w.panel("frame", x1-f, x1, z0+f, z1-f, gd)
+                if x1-x0 > 1.3:
+                    xm = (x0+x1)/2
+                    w.panel("frame", xm-f/2, xm+f/2, z0+f, z1-f, gd+.002)
             s.count += 1
         else:
             # Loggia: dark room behind a glazed back wall, balustrade flush with the facade.
-            w.panel("interior", x0, x1, z0, z1, d)
             gz = min(z1-.3, z0+.95)
-            w.panel("glass"+str(self.rng.randrange(4)), x0+.15, x1-.15, z0+.05, z1-.1, d+.02)
-            w.panel("ledge", x0, x1, z0, gz, .02)
-            s.quad("ledge", w.p(x0, gz, .02), w.p(x1, gz, .02), w.p(x1, gz, -.06), w.p(x0, gz, -.06))
+            if self.far:
+                w.panel("glass"+str(self.rng.randrange(4)), x0, x1, z0, z1, d)
+            else:
+                w.panel("interior", x0, x1, z0, z1, d)
+                w.panel("glass"+str(self.rng.randrange(4)), x0+.15, x1-.15, z0+.05, z1-.1, d+.02)
+                w.panel("ledge", x0, x1, z0, gz, .02)
+                s.quad("ledge", w.p(x0, gz, .02), w.p(x1, gz, .02), w.p(x1, gz, -.06), w.p(x0, gz, -.06))
             s.count += 1
         s.quad("reveal", w.p(x0, z0, 0), w.p(x1, z0, 0), w.p(x1, z0, d), w.p(x0, z0, d))
         s.quad("reveal", w.p(x0, z1, d), w.p(x1, z1, d), w.p(x1, z1, 0), w.p(x0, z1, 0))
@@ -226,7 +236,11 @@ def prune(s):
         else:
             dropped += 1
         k += len(f)
-    s.faces, s.ids, s.uv = faces, ids, uv
+    # Keep only referenced points, so dropped faces leave no invalid loose vertices behind.
+    used = sorted({i for f in faces for i in f})
+    new = {o: n for n, o in enumerate(used)}
+    s.points = [s.points[i] for i in used]
+    s.faces, s.ids, s.uv = [tuple(new[i] for i in f) for f in faces], ids, uv
     return dropped
 
 
@@ -263,6 +277,7 @@ def build(scene, folder, settings):
     scene.collection.children.link(group)
     total_faces = total_lites = 0
     built, failed = [], []
+    n_far = 0
     for b in data["buildings"]:
         walls = b["walls"]
         good = [w for w in walls if w.get("score", 0) > .35 and w.get("classes")]
@@ -274,6 +289,10 @@ def build(scene, folder, settings):
             m.update(tone_mats(b["fid"], c, i))
         s = Parts(m, group)
         bld = Builder(s, Random(b["fid"]))
+        cx, cy = sum(p[0] for p in b["ring"])/len(b["ring"]), sum(p[1] for p in b["ring"])/len(b["ring"])
+        lod = settings.get("lod")
+        bld.far = bool(lod) and math.dist((cx, cy), lod["center"]) > lod["near"]
+        n_far += bld.far
         kinds = [w["ground_floor"]["kind"] for w in walls if w.get("ground_floor")]
         bld.gf_kind = max(("shop", "residential"), key=kinds.count) if kinds else "shop"
         ground, roof = b["ground"], b["roof"]
@@ -291,6 +310,8 @@ def build(scene, folder, settings):
             floors = max(floors, bld.wall(Vector((*w["a"], 0)), Vector((*w["b"], 0)), ground, roof, w, ref, pitch, line0))
             s.slots = dict(base)
         for part in b.get("roof_parts", []):
+            if not math.isfinite(part["h"]):
+                continue
             bot = [Vector((*c, roof)) for c in part["corners"]]
             top = [v+Vector((0, 0, part["h"])) for v in bot]
             s.quad("equip", *top)
@@ -325,7 +346,7 @@ def build(scene, folder, settings):
     scene["Auto facade buildings"] = len(built)
     scene["Auto facade faces"] = total_faces
     scene["Auto facade replaced context faces"] = removed
-    print("Auto facades", len(built), "buildings,", len(failed), "skipped,", total_faces, "faces,", total_lites, "lites, removed", removed, flush=True)
+    print("Auto facades", len(built), "buildings,", n_far, "far LOD,", len(failed), "skipped,", total_faces, "faces,", total_lites, "lites, removed", removed, flush=True)
     verify(scene)
 
 
