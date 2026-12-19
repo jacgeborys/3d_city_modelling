@@ -38,3 +38,11 @@ Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Rende
 - Result: 252k faces (was 590k), calmer and lighter; 106684 shows its staggered balcony rhythm. NCC scores are not comparable
   with round 1 (binary classes score lower than graded levels), so judge visually on the renders.
 - Still missing: seams between collinear BDOT walls, ground floors from the photo, roof equipment, per-wall colour variation.
+
+## Round 3 (p15, Warsaw_auto_pilot3)
+- facade_auto.py: `simplify()` merges collinear BDOT segments and jogs under 0.5 m (rings 10-43 -> 4-33 walls), so one grid spans each facade plane: no more seams. `bdot_ring` kept for context replacement.
+- `tidy()` squares class blobs to the rows/columns they mostly fill, splits ribbons at weak columns, drops specks; kept when it scores >= 0.9 of the untidy grid. Ref scores now 0.39-0.65.
+- `ground_band()` measures ground-floor bays on the band below the lowest repeated floor (column darkness vs 7 m baseline); kind shop/residential. Measured on 15 walls; others use the building's majority kind at 3.2 m.
+- `roof_parts()` DSM blobs 1.2-7 m above the median roof, 1 m in from the edge, boxes on the longest-wall axis (51 boxes).
+- Builder: 0.45 m parapet with coping (inferred), roof boxes, per-wall tone when luminance-equalised hue differs > 0.25 from the building mean (16 walls), floor-high windows keep a 0.35 m spandrel.
+- Result: 207k faces, verify exit 0. Remaining: 106684 left wing staggered balconies still busy; hidden walls reuse the reference; colour may still carry illumination hue.

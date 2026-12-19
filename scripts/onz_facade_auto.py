@@ -30,11 +30,42 @@ def mats(fid, rgb):
     add("ledge", [min(1, v*1.18+.03) for v in rgb])
     add("plinth", [v*.55 for v in rgb], .8)
     add("roof", (.16, .16, .155), .9)
+    add("equip", (.42, .42, .41), .7)
     add("interior", (.06, .062, .065), .8)
     add("frame", (.78, .78, .76), .45)
     add("blind", (.33, .3, .24), .8, 0, .02)
     for i, (c, r) in enumerate((((.11, .14, .16), .05), ((.14, .16, .17), .07), ((.09, .12, .15), .04), ((.17, .18, .18), .09))):
         add("glass"+str(i), c, r, .75)
+    return out
+
+
+TONE = ("wall", "reveal", "ledge", "plinth")
+
+
+def tone_mats(fid, rgb, tag):
+    m = mats(fid, rgb)
+    out = {}
+    for k in TONE:
+        m[k].name = f"Auto {fid} | {k} {tag}"
+        out[f"{k}@{tag}"] = m[k]
+    for k, v in m.items():
+        if k not in TONE:
+            bpy.data.materials.remove(v)
+    return out
+
+
+def tones(walls, rgb):
+    """Per-wall colour only where the photo hue differs from the building mean after equalising luminance,
+    so sun and shade sides keep one colour and genuinely different cladding gets its own."""
+    Y = lambda c: .2126*c[0]+.7152*c[1]+.0722*c[2]
+    yb, out = max(Y(rgb), 1e-3), {}
+    for w in walls:
+        c = w.get("colour")
+        if not c or w.get("score", 0) <= .35 or Y(c) < 1e-3:
+            continue
+        c2 = [v*yb/Y(c) for v in c]
+        if math.dist(c2, rgb)/yb > .25:
+            out[w["index"]] = tuple(round(v, 2) for v in c2)
     return out
 
 
@@ -76,6 +107,7 @@ def tile_grid(ref, length, cell):
 class Builder:
     def __init__(self, s, rng):
         self.s, self.rng = s, rng
+        self.measured_gf, self.gf_kind = 0, "shop"
 
     def cell(self, w, k, x0, x1, z0, z1):
         s = self.s
@@ -113,8 +145,30 @@ class Builder:
         s.quad("reveal", w.p(x0, z0, d), w.p(x0, z1, d), w.p(x0, z1, 0), w.p(x0, z0, 0))
         s.quad("reveal", w.p(x1, z0, 0), w.p(x1, z1, 0), w.p(x1, z1, d), w.p(x1, z0, d))
 
+    def ground_floor(self, w, bays, ground, line, kind):
+        lo, hi = (ground+.6, line-.35) if kind == "shop" else (max(ground+.9, line-2.1), line-.5)
+        w.panel("plinth", 0, w.w, ground, ground+.6, .03)
+        x = 0
+        for x0, x1 in bays:
+            x0, x1 = max(x0, x), min(x1, w.w)
+            if x1-x0 < .5:
+                continue
+            w.panel("wall", x, x0, ground+.6, line, 0)
+            if lo > ground+.6:
+                w.panel("wall", x0, x1, ground+.6, lo, 0)
+            self.cell(w, 1, x0, x1, lo, hi)
+            w.panel("wall", x0, x1, hi, line, 0)
+            x = x1
+        w.panel("wall", x, w.w, ground+.6, line, 0)
+
+    def parapet(self, w, roof, h=.45, t=.25):
+        w.panel("wall", 0, w.w, roof, roof+h, 0)
+        w.panel("wall", w.w, 0, roof, roof+h, -t)
+        self.s.quad("ledge", w.p(0, roof+h, .03), w.p(w.w, roof+h, .03), w.p(w.w, roof+h, -t-.03), w.p(0, roof+h, -t-.03))
+
     def wall(self, a, b, ground, roof, spec, ref, pitch, line0):
         w = Wall(self.s, a, b)
+        self.parapet(w, roof)
         src = spec if spec.get("classes") and spec.get("score", 0) > .35 else ref
         if w.w < 4 or src is None:
             w.panel("wall", 0, w.w, ground, roof, 0)
@@ -131,19 +185,24 @@ class Builder:
         k, line = 0, line0
         while line-pitch >= ground+2.6:
             for kind, r0, r1, c0, c1 in blocks[k % pf]:
-                self.cell(w, kind, c0*sx, c1*sx, line-r1*cell*sz, line-r0*cell*sz)
+                z1 = line-r0*cell*sz
+                if kind == 1 and r0 == 0 and r1 >= per:
+                    z1 -= .35                        # keep a spandrel so floor-high windows do not fuse into ribbons
+                self.cell(w, kind, c0*sx, c1*sx, line-r1*cell*sz, z1)
+                if z1 < line-r0*cell*sz:
+                    w.panel("wall", c0*sx, c1*sx, z1, line, 0)
             line -= pitch
             k += 1
         w.panel("wall", 0, w.w, line0, roof, 0)
-        # Ground floor: plinth with shopfront glazing in the measured bay rhythm.
-        w.panel("plinth", 0, w.w, ground, ground+.6, .03)
-        n = max(1, round(w.w/3.2))
-        for i in range(n):
-            x0, x1 = w.w*i/n+.25, w.w*(i+1)/n-.25
-            self.cell(w, 1, x0, x1, ground+.6, line-.35)
-            w.panel("wall", w.w*i/n, x0, ground+.6, line, 0)
-            w.panel("wall", x1, w.w*(i+1)/n, ground+.6, line, 0)
-        w.panel("wall", 0, w.w, line-.35, line, 0)
+        # Ground floor: bays measured on this wall's photo band, else the building's kind at a 3.2 m rhythm.
+        gf = spec.get("ground_floor") if src is spec else None
+        if gf:
+            sx0 = w.w/max(spec.get("length", w.w), 1e-3)
+            self.ground_floor(w, [(x0*sx0, x1*sx0) for x0, x1 in gf["bays"]], ground, line, gf["kind"])
+            self.measured_gf += 1
+        else:
+            n = max(1, round(w.w/3.2))
+            self.ground_floor(w, [(w.w*i/n+.25, w.w*(i+1)/n-.25) for i in range(n)], ground, line, self.gf_kind)
         return k
 
 
@@ -169,7 +228,7 @@ def replace_context(scene, rings):
 
 def build(scene, folder, settings):
     data = json.loads((folder/settings["file"]).read_text())
-    rings = [[tuple(p) for p in b["ring"]] for b in data["buildings"]]
+    rings = [[tuple(p) for p in b.get("bdot_ring", b["ring"])] for b in data["buildings"]]
     removed = replace_context(scene, rings)
     group = bpy.data.collections.new("Auto facades")
     scene.collection.children.link(group)
@@ -179,8 +238,14 @@ def build(scene, folder, settings):
         good = [w for w in walls if w.get("score", 0) > .35 and w.get("classes")]
         ref = next((w for w in walls if w["index"] == b["reference_wall"]), None)
         rgb = [sum(w["colour"][i] for w in good)/len(good) for i in range(3)] if good else [.45, .43, .4]
-        s = Parts(mats(b["fid"], rgb), group)
+        tone = tones(walls, rgb)
+        m = mats(b["fid"], rgb)
+        for i, c in tone.items():
+            m.update(tone_mats(b["fid"], c, i))
+        s = Parts(m, group)
         bld = Builder(s, Random(b["fid"]))
+        kinds = [w["ground_floor"]["kind"] for w in walls if w.get("ground_floor")]
+        bld.gf_kind = max(("shop", "residential"), key=kinds.count) if kinds else "shop"
         ground, roof = b["ground"], b["roof"]
         src = ref or {}
         pitch = src.get("pitch", (roof-ground)/max(1, b["floors"]))
@@ -189,19 +254,32 @@ def build(scene, folder, settings):
             pitch = avail/max(1, b["floors"]-1)
         line0 = roof-min(max(src.get("top", .8), 0), 1.5)-src.get("first_line", 0)
         floors = 0
+        base = dict(s.slots)
         for w in walls:
+            if w["index"] in tone:
+                s.slots.update({k: base[f"{k}@{w['index']}"] for k in TONE})
             floors = max(floors, bld.wall(Vector((*w["a"], 0)), Vector((*w["b"], 0)), ground, roof, w, ref, pitch, line0))
+            s.slots = dict(base)
+        for part in b.get("roof_parts", []):
+            bot = [Vector((*c, roof)) for c in part["corners"]]
+            top = [v+Vector((0, 0, part["h"])) for v in bot]
+            s.quad("equip", *top)
+            for i in range(4):
+                j = (i+1) % 4
+                s.quad("equip", bot[i], bot[j], top[j], top[i])
         loop = [Vector((*p, roof)) for p in b["ring"]]
         for tri in tessellate_polygon([loop]):
             s.tri("roof", *(loop[i] for i in tri))
         ob = s.commit(f"Auto facade | {b['fid']}", "facade_auto.py: 2022 z21 obliques rectified per wall with DSM occlusion, floor lines "
                       "tracked, two-floor class grid (wall, window, recess, ledge). 2025 LiDAR ground and roof, BDOT10k footprint.")
-        ob["inferred"] = "Depths of windows, recesses and ledges; glass and interiors; walls without a view reuse the reference wall; ground floor."
+        ob["inferred"] = ("Depths of windows, recesses and ledges; glass and interiors; walls without a view reuse the reference wall; "
+                          "ground floors without a visible band; 0.45 m parapet; roof structure boxes are DSM blobs squared to the main axis.")
         ob["fid"] = b["fid"]
         ob["measured walls"] = len(good)
         total_faces += len(ob.data.polygons)
         total_lites += s.count
         print("Auto facade", b["fid"], "walls", len(good), "/", len(walls), "floors", floors, "pitch %.2f" % pitch,
+              "tones", len(tone), "measured ground floors", bld.measured_gf, bld.gf_kind, "roof parts", len(b.get("roof_parts", [])),
               "faces", len(ob.data.polygons), flush=True)
     scene["Auto facade buildings"] = len(data["buildings"])
     scene["Auto facade faces"] = total_faces

@@ -97,6 +97,55 @@ def ccw(ring):
     return ring if a > 0 else ring[::-1]
 
 
+def simplify(ring, dev=.5):
+    """Merge collinear BDOT segments and small jogs: drop the vertex closest to its neighbours' chord while
+    that distance stays under dev metres. One wall per facade plane, so no seams between stretched grids."""
+    r = list(ring)
+    while len(r) > 3:
+        best = None
+        for i in range(len(r)):
+            p, q, s = r[i-1], r[i], r[(i+1) % len(r)]
+            L = math.dist(p, s)
+            d = math.dist(p, q) if L < 1e-6 else abs((s[0]-p[0])*(q[1]-p[1])-(s[1]-p[1])*(q[0]-p[0]))/L
+            if best is None or d < best[0]:
+                best = (d, i)
+        if best[0] > dev:
+            break
+        del r[best[1]]
+    return r
+
+
+def roof_parts(ring, roof, step=.5):
+    """Rooftop structures from the DSM: blobs 1.2-7 m above the median roof, 1 m in from the edge,
+    as boxes aligned with the longest wall (lift rooms, stair heads, plant)."""
+    i = max(range(len(ring)), key=lambda j: math.dist(ring[j], ring[(j+1) % len(ring)]))
+    (ax, ay), (bx, by) = ring[i], ring[(i+1) % len(ring)]
+    L = math.dist(ring[i], ring[(i+1) % len(ring)])
+    ux, uy = (bx-ax)/L, (by-ay)/L
+    vx, vy = -uy, ux
+    xs, ys = np.array(ring).T
+    pu, pv = xs*ux+ys*uy, xs*vx+ys*vy
+    U, V = np.meshgrid(np.arange(pu.min(), pu.max(), step), np.arange(pv.min(), pv.max(), step))
+    X, Y = U*ux+V*vx, U*uy+V*vy
+    inn = inside(ring, X.ravel(), Y.ravel()).reshape(X.shape).astype(np.uint8)
+    inn = cv2.erode(inn, np.ones((5, 5), np.uint8)) > 0
+    z = dsm(X.ravel(), Y.ravel()).reshape(X.shape)-roof
+    m = (inn & (z > 1.2) & (z < 7)).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    out = []
+    for k in range(1, n):
+        x, y, wd, ht, area = st[k]
+        if area*step*step < 2 or area > .2*inn.sum() or area < .45*wd*ht:
+            continue
+        h = float(np.percentile(z[lab == k], 70))
+        u0, u1 = U[0, x]-step/2, U[0, x+wd-1]+step/2
+        v0, v1 = V[y, 0]-step/2, V[y+ht-1, 0]+step/2
+        out.append(dict(corners=[[round(u*ux+v*vx, 2), round(u*uy+v*vy, 2)] for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))],
+                        h=round(h, 2)))
+    return out
+
+
 def levels(ring):
     xs, ys = np.array(ring).T
     gx, gy = np.meshgrid(np.arange(xs.min()-10, xs.max()+10, .5), np.arange(ys.min()-10, ys.max()+10, .5))
@@ -328,6 +377,85 @@ def ncc(a, b):
     return float(np.corrcoef(a, b)[0, 1]) if b.std() > 0 else 0.0
 
 
+def tidy(cls):
+    """Square every class blob to the rows and columns it mostly fills, drop specks (under 4 cells, ledges
+    under 3 cells wide). Per-column bay voting leaves staircase edges; real openings are rectangles."""
+    out = np.zeros_like(cls)
+    for k in (1, 2, 3):
+        n, lab, st, _ = cv2.connectedComponentsWithStats((cls == k).astype(np.uint8), connectivity=4)
+        for i in range(1, n):
+            x, y, wd, ht, area = st[i]
+            if area < 4 or (k == 3 and wd < 3):
+                continue
+            b = lab[y:y+ht, x:x+wd] == i
+            if k == 3:
+                runs = [(0, wd)]
+            else:
+                # Split ribbons at weak columns (piers joined by noise), then square each run.
+                cf = b.mean(0)
+                on = cf >= .6*cf.max()
+                runs, c = [], 0
+                while c < wd:
+                    if on[c]:
+                        c1 = c
+                        while c1 < wd and on[c1]:
+                            c1 += 1
+                        runs.append((c, c1))
+                        c = c1
+                    else:
+                        c += 1
+            for c0, c1 in runs:
+                rows = np.where(b[:, c0:c1].mean(1) >= .5)[0]
+                if not len(rows) or (c1-c0)*len(rows) < 4:
+                    continue
+                sub = out[y+rows[0]:y+rows[-1]+1, x+c0:x+c1]
+                sub[sub == 0] = k
+    return out
+
+
+def ground_band(rect, vis, m, H):
+    """Ground floor openings measured on the band below the lowest repeated floor: column darkness
+    against a 7 m running baseline, dark runs of 0.7 m or more become bays. None when hidden or flat."""
+    line = H-m["top"]-m["first_line"]
+    while line-m["pitch"] >= 2.6:
+        line -= m["pitch"]
+    z0, z1 = .5, line-.4
+    if z1-z0 < 1.5:
+        return None
+    r0, r1 = int((H-z1)/RES), int((H-z0)/RES)
+    g, v = rect[r0:r1].mean(2), vis[r0:r1]
+    ok = v.mean(0) > .6
+    if ok.mean() < .4 or ok.sum() < 30:
+        return None
+    prof = np.where(ok, np.nanmean(np.where(v, g, np.nan), 0), np.nan)
+    idx = np.arange(len(prof))
+    prof = np.interp(idx, idx[ok], prof[ok]).astype(np.float32)
+    base = cv2.blur(prof[None, :], (int(7/RES) | 1, 1), borderType=cv2.BORDER_REFLECT)[0]
+    dark = cv2.blur((base-prof)[None, :], (5, 1))[0]
+    thr = otsu(dark[ok])
+    on = (dark > thr) & ok
+    if not on.any() or dark[on].mean()-dark[ok & ~on].mean() < 14:
+        return None
+    on = cv2.morphologyEx(on.astype(np.uint8)[None, :], cv2.MORPH_CLOSE, np.ones((1, int(.25/RES))))[0] > 0
+    bays, c = [], 0
+    while c < len(on):
+        if on[c]:
+            c1 = c
+            while c1 < len(on) and on[c1]:
+                c1 += 1
+            if (c1-c)*RES >= .7:
+                bays.append([round(c*RES, 2), round(c1*RES, 2)])
+            c = c1
+        else:
+            c += 1
+    if not bays:
+        return None
+    wide = np.mean([b-a for a, b in bays])
+    cover = sum(b-a for a, b in bays)/(len(on)*RES)
+    return dict(z1=round(line, 2), bays=bays, kind="shop" if wide >= 1.8 or cover > .5 else "residential",
+                visible=round(float(ok.mean()), 2))
+
+
 def openings(m, cell=3):
     """Classify the folded strip on a 0.21 m grid: wall, window (dark blobs, squared to their box when
     nearly rectangular), recess (large and darkest blobs: loggias, balcony doors) and ledge (bright bands
@@ -394,6 +522,11 @@ def openings(m, cell=3):
         if best and best[0] >= .85*raw_score:
             score, unit, cls = best
             synth = synth_of(cls, fill.shape)
+    tid = tidy(cls)
+    tsc = ncc(a, synth_of(tid, fill.shape)[:, ok].ravel())
+    if tsc >= .9*score:
+        score, cls = tsc, tid
+        synth = synth_of(cls, fill.shape)
     ops = [dict(x0=round(c0*g, 3), x1=round(c1*g, 3), d0=round(r0*g, 3), d1=round(r1*g, 3), kind=nm)
            for k, nm in ((1, "window"), (2, "recess"), (3, "ledge")) for r0, r1, c0, c1 in rectangles(cls == k)]
     return dict(openings=ops, score=score, raw_score=raw_score, synth=(synth+.4)/1.4, classes=cls.tolist(), cell=g,
@@ -422,11 +555,12 @@ def buildings(fids):
     out = []
     for fid in fids:
         b = rows[fid]
-        ring = ccw([tuple(p) for p in b[2][0][0]])
-        if math.dist(ring[0], ring[-1]) < .01:
-            ring = ring[:-1]
-        ground, roof = levels(ring)
-        out.append(dict(fid=fid, floors=int(b[1]), ring=ring, ground=ground, roof=roof, manifest_roof=b[3] if len(b) > 3 else None))
+        bdot = ccw([tuple(p) for p in b[2][0][0]])
+        if math.dist(bdot[0], bdot[-1]) < .01:
+            bdot = bdot[:-1]
+        ground, roof = levels(bdot)
+        out.append(dict(fid=fid, floors=int(b[1]), ring=simplify(bdot), bdot_ring=bdot, ground=ground, roof=roof,
+                        manifest_roof=b[3] if len(b) > 3 else None))
     return out
 
 
@@ -468,16 +602,19 @@ def run(tag, fids):
                          pitch=round(m_["pitch"], 3), coherence=round(m_["coherence"], 3), top=m_["top"],
                          first_line=m_["first_line"], lines=m_["lines"], period_floors=m_["period_floors"], floor_similarity=m_["floor_similarity"], tilt=round(m_["tilt"], 3),
                          rects=len(o_["openings"]), classes=o_["classes"], cell=o_["cell"], unit=o_["unit"],
-                         colour=colour(m_, o_["openings"]))
+                         colour=colour(m_, o_["openings"]), ground_floor=ground_band(best["rect"], best["vis"], m_, H))
                 sheet.append((b["fid"], i, best))
             walls.append(w)
         good = [w for w in walls if w.get("score", 0) > .35]
         ref = max(good, key=lambda w: w["score"]*w["length"]) if good else None
         result.append(dict(fid=b["fid"], floors=b["floors"], ground=round(b["ground"], 2), roof=round(b["roof"], 2),
-                           ring=[list(p) for p in ring], walls=walls, reference_wall=ref["index"] if ref else None))
+                           ring=[list(p) for p in ring], bdot_ring=[list(p) for p in b["bdot_ring"]], walls=walls,
+                           reference_wall=ref["index"] if ref else None, roof_parts=roof_parts(ring, b["roof"])))
         print(b["fid"], "floors", b["floors"], "H %.1f" % H, "walls measured %d/%d good %d" % (
             sum("score" in w for w in walls), len(walls), len(good)),
-            "ref", None if not ref else (ref["index"], ref["view"], ref["score"], ref["pitch"], ref["rects"], ref["unit"]), flush=True)
+            "ref", None if not ref else (ref["index"], ref["view"], ref["score"], ref["pitch"], ref["rects"], ref["unit"]),
+            "ring %d->%d" % (len(b["bdot_ring"]), len(ring)), "roof parts", len(result[-1]["roof_parts"]),
+            "ground floors", [w["ground_floor"]["kind"][0]+str(len(w["ground_floor"]["bays"])) for w in walls if w.get("ground_floor")], flush=True)
     if DEBUG:
         for fid, i, bst in sheet:
             if fid == DEBUG[0] and i == DEBUG[1]:
