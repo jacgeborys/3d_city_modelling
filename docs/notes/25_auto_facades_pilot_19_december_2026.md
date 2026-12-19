@@ -46,3 +46,11 @@ Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Rende
 - `roof_parts()` DSM blobs 1.2-7 m above the median roof, 1 m in from the edge, boxes on the longest-wall axis (51 boxes).
 - Builder: 0.45 m parapet with coping (inferred), roof boxes, per-wall tone when luminance-equalised hue differs > 0.25 from the building mean (16 walls), floor-high windows keep a 0.35 m spandrel.
 - Result: 207k faces, verify exit 0. Remaining: 106684 left wing staggered balconies still busy; hidden walls reuse the reference; colour may still carry illumination hue.
+
+## City run, first district (facade_auto_city.json, AUTO_city1d)
+- facade_auto_select.py: 1227 of 1964 visible buildings qualify (706 under 3 storeys, 23 reviewed, 5 onz_blocks, PZU, Palace). Inferred relief (onz_relief) is replaceable.
+- Only 219 of them lie inside the current 0.5 m DSM (7 LiDAR sheets); the rest are skipped. Index query: 22 more 2025 sheets, 1909 MB, cover the remaining ~1000 (data/index_city_lidar_2025.json, not downloaded).
+- Towers over 90 m are skipped (147421, 177 m, used 6+ GiB); left for hand-built models.
+- Measurement: 233 buildings, 203 with a reference wall. Workers peak 2-3 GiB, so 2-3 run at once.
+- Build: 195 buildings, 2.71 M faces, 8 skipped for invalid meshes (context kept). Context replacement uses a 50 m grid index; context is replaced only for built buildings.
+- Scaling estimate: ~1100 buildings -> ~15 M faces, likely needs a far LOD (no frames or mullions) to fit ~10 GiB free.

@@ -76,6 +76,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 
 - `facade_auto.py` Automatic facade measurement from z21 obliques: rectify walls, DSM occlusion, floor tracking, class grid per wall.
 - `facade_auto_prep.py` QGIS Python, once: merged 0.5 m DSM and local->WebMercator fit for facade_auto.
+- `facade_auto_select.py` Blender on Warsaw_PZU.blend: buildings the auto facades may replace (3+ storeys, not reviewed or hand-built).
+- `facade_auto_batch.py` Spatial chunks of facade_auto.py with a RAM-sized worker pool, resumable, merged JSON.
 - `facade_batch.py` (263) Batch reviewed facades in a packed scene, using a local JSON manifest. imports -> facade_instances, onz_crowns, onz_district, onz_parking, onz_profiles, rondo1_round, roof_plant, slab_facades
 - `facade_common.py` (91) Shared facade helpers (system Python): walls from slices, oblique-set choice, rectified facade extraction. · used by <- facade_model, facade_windows
 - `facade_instances.py` (118) Reusable vertical walls in metres. · used by <- facade_batch, onz_profiles, rondo1_lifts, slab_facades

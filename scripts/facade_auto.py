@@ -10,6 +10,7 @@ between the measured strip and the synthesized opening mask. Low scores fall bac
 Run scripts/facade_auto_prep.py (QGIS Python) once first.
 """
 import json
+from collections import OrderedDict
 import math
 import sys
 from pathlib import Path
@@ -30,7 +31,7 @@ PREP = json.loads((W/"prep.json").read_text())
 DSM = np.load(W/"dsm_050.npy")
 # Occlusion uses an opened DSM: lamp posts, wires and LiDAR spikes thinner than ~1.5 m do not hide walls.
 OCC = cv2.morphologyEx(np.nan_to_num(DSM, nan=-50).astype(np.float32), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-_tiles = {}
+_tiles = OrderedDict()
 
 
 def merc_px(x, y):
@@ -48,7 +49,11 @@ def project(k, x, y, z, cal):
 
 def tile(k, X, Y):
     key = (k, X, Y)
-    if key not in _tiles:
+    if key in _tiles:
+        _tiles.move_to_end(key)
+    else:
+        if len(_tiles) > 2500:                 # ~0.5 GB of decoded tiles; older ones are reloaded if needed
+            _tiles.popitem(last=False)
         im = None
         for d in (f"onz_z21_{k}", f"u2022_pop_{k}_wymaskowane"):
             f = CACHE/d/f"{X}_{Y}.jpg"
@@ -559,6 +564,12 @@ def buildings(fids):
         if math.dist(bdot[0], bdot[-1]) < .01:
             bdot = bdot[:-1]
         ground, roof = levels(bdot)
+        if not (np.isfinite(ground) and np.isfinite(roof) and roof-ground > 3):
+            print(fid, "skipped: outside the DSM or no height", flush=True)
+            continue
+        if roof-ground > 90:
+            print(fid, "skipped: tower over 90 m, left for a hand-built model", flush=True)
+            continue
         out.append(dict(fid=fid, floors=int(b[1]), ring=simplify(bdot), bdot_ring=bdot, ground=ground, roof=roof,
                         manifest_roof=b[3] if len(b) > 3 else None))
     return out
@@ -646,6 +657,8 @@ def make_sheet(tag, items, per_row=4):
         t = Image.new("RGB", (430, 500), "#202020")
         t.paste(im, (5, 5)); t.paste(st.convert("RGB"), (5, 425))
         tiles.append(t)
+    if not tiles:
+        return
     rows = (len(tiles)+per_row-1)//per_row
     cs = Image.new("RGB", (430*min(per_row, len(tiles)), 500*rows), "#000")
     for j, t in enumerate(tiles):

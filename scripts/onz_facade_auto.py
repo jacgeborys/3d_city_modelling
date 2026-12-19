@@ -206,15 +206,44 @@ class Builder:
         return k
 
 
+def ring_index(rings, pad, cell=50.0):
+    """50 m grid of ring bounding boxes, so each face is tested only against nearby footprints."""
+    grid = {}
+    for r in rings:
+        xs, ys = [p[0] for p in r], [p[1] for p in r]
+        for i in range(int((min(xs)-pad)//cell), int((max(xs)+pad)//cell)+1):
+            for j in range(int((min(ys)-pad)//cell), int((max(ys)+pad)//cell)+1):
+                grid.setdefault((i, j), []).append((min(xs)-pad, min(ys)-pad, max(xs)+pad, max(ys)+pad, r))
+    return lambda x, y: [r for x0, y0, x1, y1, r in grid.get((int(x//cell), int(y//cell)), ()) if x0 <= x <= x1 and y0 <= y <= y1]
+
+
+def prune(s):
+    """Drop faces with coincident corners (zero-width runs after stretching), which Blender rejects."""
+    faces, ids, uv, k, dropped = [], [], [], 0, 0
+    for f, m in zip(s.faces, s.ids):
+        if len({tuple(round(c, 4) for c in s.points[i]) for i in f}) == len(f) and all(math.isfinite(c) for i in f for c in s.points[i]):
+            faces.append(f); ids.append(m); uv.extend(s.uv[k:k+len(f)])
+        else:
+            dropped += 1
+        k += len(f)
+    s.faces, s.ids, s.uv = faces, ids, uv
+    return dropped
+
+
 def replace_context(scene, rings):
     removed = 0
     for name, margin in CONTEXT:
+        near = ring_index(rings, margin)
         ob = scene.objects[name]
         mw = ob.matrix_world
         mesh = ob.data.copy()
         bm = bmesh.new()
         bm.from_mesh(mesh)
-        kill = [f for f in bm.faces if any(inside(r, *(mw@f.calc_center_median()).xy, margin*.5) for r in rings)]
+        kill = []
+        for f in bm.faces:
+            x, y = (mw@f.calc_center_median()).xy
+            if any(inside(r, x, y, margin*.5) for r in near(x, y)):
+                kill.append(f)
         bmesh.ops.delete(bm, geom=kill, context="FACES")
         bm.to_mesh(mesh)
         bm.free()
@@ -228,11 +257,12 @@ def replace_context(scene, rings):
 
 def build(scene, folder, settings):
     data = json.loads((folder/settings["file"]).read_text())
-    rings = [[tuple(p) for p in b.get("bdot_ring", b["ring"])] for b in data["buildings"]]
-    removed = replace_context(scene, rings)
+    # Buildings with no measured wall keep their context model.
+    data["buildings"] = [b for b in data["buildings"] if b.get("reference_wall") is not None]
     group = bpy.data.collections.new("Auto facades")
     scene.collection.children.link(group)
     total_faces = total_lites = 0
+    built, failed = [], []
     for b in data["buildings"]:
         walls = b["walls"]
         good = [w for w in walls if w.get("score", 0) > .35 and w.get("classes")]
@@ -270,8 +300,18 @@ def build(scene, folder, settings):
         loop = [Vector((*p, roof)) for p in b["ring"]]
         for tri in tessellate_polygon([loop]):
             s.tri("roof", *(loop[i] for i in tri))
-        ob = s.commit(f"Auto facade | {b['fid']}", "facade_auto.py: 2022 z21 obliques rectified per wall with DSM occlusion, floor lines "
-                      "tracked, two-floor class grid (wall, window, recess, ledge). 2025 LiDAR ground and roof, BDOT10k footprint.")
+        prune(s)
+        try:
+            ob = s.commit(f"Auto facade | {b['fid']}", "facade_auto.py: 2022 z21 obliques rectified per wall with DSM occlusion, floor lines "
+                          "tracked, two-floor class grid (wall, window, recess, ledge). 2025 LiDAR ground and roof, BDOT10k footprint.")
+        except AssertionError:
+            mesh = next(m for m in bpy.data.meshes if m.users == 0 and m.name.startswith("Q22"))
+            mesh.validate(verbose=True)
+            bpy.data.meshes.remove(mesh)
+            print("Auto facade", b["fid"], "SKIPPED: invalid mesh, context kept", flush=True)
+            failed.append(b["fid"])
+            continue
+        built.append(b)
         ob["inferred"] = ("Depths of windows, recesses and ledges; glass and interiors; walls without a view reuse the reference wall; "
                           "ground floors without a visible band; 0.45 m parapet; roof structure boxes are DSM blobs squared to the main axis.")
         ob["fid"] = b["fid"]
@@ -281,10 +321,11 @@ def build(scene, folder, settings):
         print("Auto facade", b["fid"], "walls", len(good), "/", len(walls), "floors", floors, "pitch %.2f" % pitch,
               "tones", len(tone), "measured ground floors", bld.measured_gf, bld.gf_kind, "roof parts", len(b.get("roof_parts", [])),
               "faces", len(ob.data.polygons), flush=True)
-    scene["Auto facade buildings"] = len(data["buildings"])
+    removed = replace_context(scene, [[tuple(p) for p in b.get("bdot_ring", b["ring"])] for b in built])
+    scene["Auto facade buildings"] = len(built)
     scene["Auto facade faces"] = total_faces
     scene["Auto facade replaced context faces"] = removed
-    print("Auto facades", len(data["buildings"]), "buildings,", total_faces, "faces,", total_lites, "lites, removed", removed, flush=True)
+    print("Auto facades", len(built), "buildings,", len(failed), "skipped,", total_faces, "faces,", total_lites, "lites, removed", removed, flush=True)
     verify(scene)
 
 
