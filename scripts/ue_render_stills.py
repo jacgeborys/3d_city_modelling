@@ -1,6 +1,7 @@
 r"""UE full-editor Python: render stills of /Game/WarsawModel from the Blender manifest's still cameras.
 For each view the editor viewport moves to the camera so Cesium streams the Google tiles for it; once the
-tileset reports 100 % (or after a time limit) a 1920x1080 SceneCapture2D (exposure locked to job ev100, a list brackets) is exported.
+tileset reports 100 % (or after a time limit) a 1920x1080 SceneCapture2D is exported as linear HDR (the LDR path came out double-gamma and tinted);
+scripts/ue_tonemap.py turns it into the PNG with a chosen exposure.
   UnrealEditor.exe PROJECT -ExecCmds="py D:/QGIS/flight_animation/scripts/ue_render_stills.py"
 Reads output/ue/ue_render_job.json: {"manifest": path, "views": [...], "tag": "UE_x", "rotation_yaw": deg,
 "scale": s}. Writes output/renders/TAG_VIEW.png. Log -> output/logs/ue_render_out.txt
@@ -24,18 +25,19 @@ def ue(p):
     return unreal.Vector(x*math.cos(YAW)-y*math.sin(YAW), x*math.sin(YAW)+y*math.cos(YAW), p[2]*100)
 
 
-perf = unreal.get_default_object(unreal.EditorPerformanceSettings)
-try:
-    perf.set_editor_property("throttle_cpu_when_not_foreground", False)   # keep ticking when the window is behind
-except Exception:
-    pass
+try:                                              # keep ticking when the window is behind
+    unreal.SystemLibrary.execute_console_command(None, "t.IdleWhenNotForeground 0")
+    unreal.get_default_object(unreal.load_class(None, "/Script/UnrealEd.EditorPerformanceSettings")).set_editor_property(
+        "throttle_cpu_when_not_foreground", False)
+except Exception as ex:
+    print("throttle setting not changed:", ex)
 world = unreal.EditorLoadingAndSavingUtils.load_map("/Game/WarsawModel")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 google = next(a for a in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor)
               if a.get_class().get_name() == "Cesium3DTileset" and a.get_editor_property("ion_asset_id") == 2275207)
 queue = list(job["views"])
-RT = unreal.RenderingLibrary.create_render_target2d(world, 1920, 1080, unreal.TextureRenderTargetFormat.RTF_RGBA8)
+RT = unreal.RenderingLibrary.create_render_target2d(world, 1920, 1080, unreal.TextureRenderTargetFormat.RTF_RGBA16F)
 state = dict(view=None, ticks=0, cam=None, shot=0)
 
 
@@ -62,7 +64,7 @@ def start(view):
     cc = cap.get_editor_property("capture_component2d")
     cc.set_editor_property("fov_angle", math.degrees(2*math.atan(18.0/c["lens"])))
     cc.set_editor_property("texture_target", RT)
-    cc.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
+    cc.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_HDR)
     cc.set_editor_property("capture_every_frame", False)
     pp = cc.get_editor_property("post_process_settings")      # fixed exposure: no adaptation in a single capture
     set_ev(cc, job.get("ev100", [15.0])[0])
@@ -114,7 +116,7 @@ def step():
             set_ev(cc, ev)
             cc.capture_scene()
             name = f"{job['tag']}_{state['view']}" + (f"_ev{ev:g}" if len(evs) > 1 else "")
-            unreal.RenderingLibrary.export_render_target(world, RT, ROOT+"output/renders", name+".png")
+            unreal.RenderingLibrary.export_render_target(world, RT, ROOT+"output/renders", name+".hdr")
         log("shot", state["view"], "load", prog, "ticks", state["ticks"])
     elif state["shot"] and state["ticks"] > state["shot"]+90:
         eas.destroy_actor(state["cam"])
