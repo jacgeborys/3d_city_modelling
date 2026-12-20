@@ -80,6 +80,11 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `facade_auto_prep.py` QGIS Python, once: merged 0.5 m DSM and local->WebMercator fit for facade_auto.
 - `facade_auto_dsm.py` QGIS Python: per-sheet 0.5 m DSM rasters with QGIS pdal.exe for facade_auto_prep.
 - `facade_auto_select.py` Blender on Warsaw_PZU.blend: buildings the auto facades may replace (3+ storeys, not reviewed or hand-built).
+- `ue_export_gltf.py` Blender: verified scene -> 250 m world-space chunks in N .glb parts (textures capped) + georef JSON for Unreal/Cesium.
+- `ue_import_city.py` UE commandlet Python: import a .glb part into /Game/Warsaw/City, log mesh bounds.
+- `ue_setup_level.py` UE editor Python: /Game/WarsawModel with georeference, city actors, Google tiles clip polygon.
+- `ue_render_stills.py` UE editor Python: SceneCapture2D stills from manifest still cameras after Cesium tiles load.
+- `ue_probe.py` UE editor Python: list a level's actors, georeference and tilesets.
 - `facade_towers.py` Towers over 90 m: LiDAR top along each BDOT wall for the curtain-wall overlay (onz_facade_auto towers key). imports -> facade_auto
 - `facade_auto_batch.py` Spatial chunks of facade_auto.py with a RAM-sized worker pool, resumable, merged JSON.
 - `facade_batch.py` (263) Batch reviewed facades in a packed scene, using a local JSON manifest. imports -> facade_instances, onz_crowns, onz_district, onz_parking, onz_profiles, rondo1_round, roof_plant, slab_facades
