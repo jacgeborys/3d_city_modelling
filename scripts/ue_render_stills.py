@@ -24,6 +24,11 @@ def ue(p):
     return unreal.Vector(x*math.cos(YAW)-y*math.sin(YAW), x*math.sin(YAW)+y*math.cos(YAW), p[2]*100)
 
 
+perf = unreal.get_default_object(unreal.EditorPerformanceSettings)
+try:
+    perf.set_editor_property("throttle_cpu_when_not_foreground", False)   # keep ticking when the window is behind
+except Exception:
+    pass
 world = unreal.EditorLoadingAndSavingUtils.load_map("/Game/WarsawModel")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
@@ -35,12 +40,12 @@ state = dict(view=None, ticks=0, cam=None, shot=0)
 
 
 def set_ev(cc, ev):
-    """Lock exposure: histogram auto exposure with min = max brightness (EV100 with the extended luminance range)."""
+    """Manual exposure without the physical camera: the exposure compensation acts as EV100 (scene captures have
+    no eye-adaptation history, so histogram limits had no effect)."""
     pp = cc.get_editor_property("post_process_settings")
-    for k, v in (("override_auto_exposure_min_brightness", True), ("override_auto_exposure_max_brightness", True),
-                 ("auto_exposure_min_brightness", ev), ("auto_exposure_max_brightness", ev),
-                 ("override_auto_exposure_speed_up", True), ("auto_exposure_speed_up", 100.0),
-                 ("override_auto_exposure_speed_down", True), ("auto_exposure_speed_down", 100.0)):
+    for k, v in (("override_auto_exposure_method", True), ("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL),
+                 ("override_auto_exposure_apply_physical_camera_exposure", True), ("auto_exposure_apply_physical_camera_exposure", False),
+                 ("override_auto_exposure_bias", True), ("auto_exposure_bias", ev)):
         pp.set_editor_property(k, v)
     cc.set_editor_property("post_process_settings", pp)
 
@@ -109,7 +114,7 @@ def step():
             set_ev(cc, ev)
             cc.capture_scene()
             name = f"{job['tag']}_{state['view']}" + (f"_ev{ev:g}" if len(evs) > 1 else "")
-            unreal.RenderingLibrary.export_render_target(world, RT, ROOT+"output/renders", name)
+            unreal.RenderingLibrary.export_render_target(world, RT, ROOT+"output/renders", name+".png")
         log("shot", state["view"], "load", prog, "ticks", state["ticks"])
     elif state["shot"] and state["ticks"] > state["shot"]+90:
         eas.destroy_actor(state["cam"])
