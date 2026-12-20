@@ -60,6 +60,8 @@ def start(view):
     pos = [aim[i]+c["offset"][i] for i in range(3)]
     loc, tgt = ue(pos), ue(aim)
     rot = unreal.MathLibrary.find_look_at_rotation(loc, tgt)
+    if c.get("top_down"):                         # straight down, north up (Unreal -Y is north)
+        rot = unreal.Rotator(roll=0, pitch=-90, yaw=-90+job["rotation_yaw"])
     cap = eas.spawn_actor_from_class(unreal.SceneCapture2D, loc, rot)
     cc = cap.get_editor_property("capture_component2d")
     cc.set_editor_property("fov_angle", math.degrees(2*math.atan(18.0/c["lens"])))

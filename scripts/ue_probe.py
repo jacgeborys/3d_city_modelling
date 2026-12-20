@@ -16,8 +16,12 @@ for a in acts:
             a.get_editor_property("origin_placement"))
     if n == "Cesium3DTileset":
         log("tileset", a.get_editor_property("ion_asset_id"), [c.get_name() for c in a.get_components_by_class(unreal.CesiumRasterOverlay)])
-    if a.get_actor_label().startswith("City |"):
+    if n == "CesiumCartographicPolygon":
+        sp = a.get_editor_property("polygon")
+        log("polygon points (UE m)", [[round(c/100) for c in (sp.get_location_at_spline_point(i, unreal.SplineCoordinateSpace.WORLD).x,
+              sp.get_location_at_spline_point(i, unreal.SplineCoordinateSpace.WORLD).y)] for i in range(sp.get_number_of_spline_points())])
+    if a.get_actor_label().startswith("City |") and not globals().get("_city"):
         log("city actor", a.get_actor_label(), a.get_actor_location(), a.get_actor_rotation())
-        break
+        _city = True
 OUT.close()
 unreal.SystemLibrary.quit_editor()

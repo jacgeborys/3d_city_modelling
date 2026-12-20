@@ -1,7 +1,8 @@
 """Tone-map linear HDR captures from scripts/ue_render_stills.py into display PNGs (system Python, OpenCV).
 Exposure puts the median luminance at KEY (default 0.16); ACES filmic fit; sRGB encoding. Optional
 --balance scales the channels so the brightest 5 % (mostly white walls and roofs) come out neutral.
-  python -I scripts/ue_tonemap.py output/renders/UE_x_view.hdr [...] [--key 0.16] [--balance]
+  python -I scripts/ue_tonemap.py output/renders/UE_x_view.hdr [...] [--key 0.16] [--balance | --gains R G B]
+CesiumSunSky in WarsawModel renders magenta; --gains 0.787 1.684 0.881 (from the towers_wola walls) neutralises it.
   -> output/renders/UE_x_view.png next to each input (the .hdr is kept)
 """
 import sys
@@ -27,7 +28,11 @@ def main():
     for f in files:
         hdr = cv2.imread(f, cv2.IMREAD_ANYDEPTH | cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32)   # BGR -> RGB
         lum = hdr @ np.array([.2126, .7152, .0722], np.float32)
-        if "--balance" in args:
+        if "--gains" in args:                     # fixed white balance shared by all views
+            i = args.index("--gains")
+            hdr = hdr*np.array([float(v) for v in args[i+1:i+4]], np.float32)
+            lum = hdr @ np.array([.2126, .7152, .0722], np.float32)
+        elif "--balance" in args:
             top = lum > np.percentile(lum, 95)
             g = hdr[top].mean(0)
             hdr = hdr*(g.mean()/g)

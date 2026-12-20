@@ -68,6 +68,8 @@ for x, y in geo["clip_hull_local"]:
     lat = lat0+nn/111257.0
     lon = lon0+e/(111257.0*math.cos(math.radians(lat0)))*1.00168   # WGS84 prime-vertical vs meridian radius at 52 deg
     pts.append(unreal.Vector(lon, lat, geo["origin_h_ellipsoid"]))
+if job.get("clip_reverse"):
+    pts = pts[::-1]
 poly = eas.spawn_actor_from_class(unreal.CesiumCartographicPolygon, unreal.Vector(0, 0, 0))
 poly.set_actor_label("City clip polygon")
 try:
@@ -83,8 +85,8 @@ if not overlays:
     log("added overlay", fail)
     overlays = [c for c in google.get_components_by_class(unreal.CesiumPolygonRasterOverlay)]
 ov = overlays[0]
-ov.set_editor_property("polygons", [poly])
-ov.set_editor_property("exclude_selected_tiles", True)
+ov.set_editor_property("polygons", [poly] if job.get("clip", True) else [])
+ov.set_editor_property("exclude_selected_tiles", job.get("exclude_selected_tiles", False))
 google.refresh_tileset()
 log("clip polygon", len(pts), "points; overlay", ov.get_name())
 unreal.EditorLoadingAndSavingUtils.save_map(world, LEVEL)
