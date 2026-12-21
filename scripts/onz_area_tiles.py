@@ -17,7 +17,10 @@ D=zoom.ROOT/"output/diagnostics"
 SHIFTS={"N":(0,1),"E":(1,0),"S":(0,-1),"W":(-1,0)}
 
 
-def plan(scope):
+def plan(scope,bounds=None,relief=0):
+    if bounds:
+        # Custom local box; each oblique layer is widened by the relief height in its viewing shift.
+        return _jobs([(*bounds,relief)],0)
     m=json.loads((D/"Warsaw_visible_manifest.json").read_text())
     ids={r["id"] for r in json.loads((D/"Warsaw_visible_v1.json").read_text())}
     if scope=="remaining":
@@ -32,11 +35,14 @@ def plan(scope):
             x,y=zip(*(p for rings in parts for p in rings[0]))
             boxes.append((min(x),min(y),max(x),max(y),math.ceil(3.6*n+4)))
         assert len(boxes)==len(ids)
+    return _jobs(boxes,0 if scope=="scene" else 12)
+
+
+def _jobs(boxes,pad):
     jobs=set()
     for k,(dx,dy) in SHIFTS.items():
         for w,s,e,n,h in boxes:
             # Approximate roof relief in each oblique, plus one tile for alignment.
-            pad=0 if scope=="scene" else 12
             xs,ys=zip(*(zoom.tile(x,y,21)
                         for x in (w-pad+min(0,h*dx),e+pad+max(0,h*dx))
                         for y in (s-pad+min(0,h*dy),n+pad+max(0,h*dy))))
@@ -176,20 +182,26 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scope",choices=["remaining","candidates","scene"])
     parser.add_argument("--fetch-limit",type=int,default=0)
+    parser.add_argument("--bounds",type=float,nargs=4,metavar=("W","S","E","N"),help="custom local box (scope scene)")
+    parser.add_argument("--relief",type=float,default=0,help="with --bounds: widen each layer by this height (m)")
     args=parser.parse_args()
-    jobs=plan(args.scope)
-    missing=[(k,x,y) for k,x,y in jobs if not zoom.local(k,21,x,y)]
+    jobs=plan(args.scope,args.bounds,args.relief)
+    # One folder listing per layer: per-file exists() on the 150k-file cache took minutes.
+    have={k:{f.name for f in (zoom.CACHE/f"onz_z21_{k}").glob("*.jpg")}|
+             ({f.name for f in (zoom.CACHE/zoom.LAYERS[k].replace("/","_")).glob("*.jpg")} if (zoom.CACHE/zoom.LAYERS[k].replace("/","_")).exists() else set())
+          for k in SHIFTS}
+    missing=[(k,x,y) for k,x,y in jobs if f"{x}_{y}.jpg" not in have[k]]
     print(args.scope,len(jobs),"total,",len(missing),"missing,",round(len(missing)*.0075,1),"MB",flush=True)
     if args.fetch_limit and missing:
         if len(missing)>args.fetch_limit:
             raise SystemExit("Over approved tile count")
         for k in SHIFTS:
             zoom.probe(k,912,-54,zoom=21)
-        if args.scope=="scene":
+        if args.scope=="scene" and not args.bounds:
             priority=set(plan("candidates"))
             missing.sort(key=lambda job: job not in priority)
         download(missing)
-        assert all(zoom.local(k,21,x,y) for k,x,y in jobs)
+        assert all(zoom.local(k,21,x,y) for k,x,y in missing)
 
 
 if __name__=="__main__":
