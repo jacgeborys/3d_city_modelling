@@ -7,6 +7,7 @@ Floor pitch is (highest wall top - ground)/BDOT storeys, clipped to 3.2-4.4 m. M
 depths and glass tint are inferred.
 """
 import json
+import os
 import math
 import sys
 
@@ -52,7 +53,7 @@ def roof_grid(ring, ground, step=1.0):
 
 def main():
     tag, fids = sys.argv[1], [int(a) for a in sys.argv[2:]]
-    m = json.loads((fa.D/"Warsaw_visible_manifest.json").read_text())
+    m = json.loads((fa.D/os.environ.get("FACADE_MANIFEST", "Warsaw_visible_manifest.json")).read_text())
     rows = {b[0]: b for b in m["buildings"]}
     out = []
     for fid in fids:

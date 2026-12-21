@@ -394,6 +394,9 @@ def main(manifest, tag, mode, *views):
         if spec.get("pzu"):
             from onz_pzu import build as add_pzu
             add_pzu(scene,Path(manifest).parent,spec["pzu"])
+        if spec.get("south"):
+            from onz_south import build as add_south
+            add_south(scene,Path(manifest).parent,spec["south"])
         if spec.get("auto_facades"):
             from onz_facade_auto import build as add_auto
             add_auto(scene,Path(manifest).parent,spec["auto_facades"])

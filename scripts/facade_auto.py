@@ -10,6 +10,7 @@ between the measured strip and the synthesized opening mask. Low scores fall bac
 Run scripts/facade_auto_prep.py (QGIS Python) once first.
 """
 import json
+import os
 from collections import OrderedDict
 import math
 import sys
@@ -559,7 +560,7 @@ def colour(m, ops):
 
 
 def buildings(fids):
-    m = json.loads((D/"Warsaw_visible_manifest.json").read_text())
+    m = json.loads((D/os.environ.get("FACADE_MANIFEST", "Warsaw_visible_manifest.json")).read_text())
     rows = {b[0]: b for b in m["buildings"]}
     out = []
     for fid in fids:

@@ -6,6 +6,7 @@ points reach only the plain BDOT context, inferred relief, terrain or trees, and
 inside it: reviewed blocks, onz_blocks windows, Q22, PZU, Twarda 4, the Palace and the ONZ survey models stay.
 """
 import json
+import os
 import sys
 from pathlib import Path
 import bpy
@@ -54,7 +55,7 @@ def first_solid(scene, dg, x, y):
 
 def main():
     out = Path(sys.argv[sys.argv.index("--")+1])
-    m = json.loads((ROOT/"output/diagnostics/Warsaw_visible_manifest.json").read_text())
+    m = json.loads((ROOT/"output/diagnostics"/os.environ.get("FACADE_MANIFEST", "Warsaw_visible_manifest.json")).read_text())
     reviewed = set(m["reviewed_block_ids"])
     scene = bpy.context.scene
     dg = bpy.context.evaluated_depsgraph_get()

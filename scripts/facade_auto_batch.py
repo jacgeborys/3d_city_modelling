@@ -7,6 +7,7 @@ Workers start one at a time while free RAM stays above 4 GiB plus the largest ob
 already measured are skipped, so an interrupted run resumes.
 """
 import json
+import os
 import subprocess
 import sys
 import time
@@ -20,7 +21,7 @@ RESERVE = int(1.5*2**30)   # user-approved floor (19 Dec 2026)
 
 
 def chunks(fids, size):
-    m = json.loads((D/"Warsaw_visible_manifest.json").read_text())
+    m = json.loads((D/os.environ.get("FACADE_MANIFEST", "Warsaw_visible_manifest.json")).read_text())
     cen = {}
     for fid, _, rings, *_ in m["buildings"]:
         r = rings[0][0]
