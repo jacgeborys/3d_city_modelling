@@ -54,7 +54,15 @@ def ground_grid(origin, bounds, step, z0):
 def photograph(origin, bounds, output):
     w, s, e, n = bounds
     x0, y0 = origin
-    vrt = gdal.BuildVRT("", sorted(str(p) for p in (ROOT / "data/raw/ortho_2025").glob("*.tif")))
+    # 2025 sheets win; the south-east corner (no sheet on disk) comes from the GUGiK WMS (data/raw/ortho_wms, 0.5 m).
+    fills = []
+    for p in sorted((ROOT / "data/raw/ortho_wms").glob("*_050.jpg")):
+        tif = p.with_suffix(".tif")
+        if not tif.exists():
+            gdal.Translate(str(tif), str(p), outputSRS="EPSG:2180", creationOptions=["COMPRESS=JPEG"])
+        fills.append(str(tif))
+    vrt = gdal.BuildVRT("", fills + sorted(str(p) for p in (ROOT / "data/raw/ortho_2025").glob("*.tif")),
+                        options=gdal.BuildVRTOptions(allowProjectionDifference=True))
     gdal.SetCacheMax(256 * 2**20)
     ras = gdal.Translate("", vrt, format="MEM", projWin=(x0 + w, y0 + n, x0 + e, y0 + s),
                          width=2 * (e - w), height=2 * (n - s), resampleAlg="average", bandList=[1, 2, 3])
@@ -117,7 +125,8 @@ def main(tag, south="-1000"):
     region = rectangle((origin[0] + w, origin[1] + s, origin[0] + e, origin[1] + n))
     strip = rectangle((origin[0] + w, origin[1] + s, origin[0] + e, origin[1] + s0))
     core_r = rectangle((origin[0] - core, origin[1] - core, origin[0] + core, origin[1] + core))
-    lyr = ogr.Open(str(next(DB.glob("*__OT_BUBD_A.gpkg")))).GetLayer()
+    src = ogr.Open(str(next(DB.glob("*__OT_BUBD_A.gpkg"))))
+    lyr = src.GetLayer()
     lyr.SetSpatialFilter(strip)
     added, whole = [], []
     for f in lyr:
