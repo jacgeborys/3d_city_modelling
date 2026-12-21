@@ -20,6 +20,9 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `onz_district.py` (80) Apply a calibrated district atlas to the unmodelled survey walls only. · used by <- facade_batch
 - `onz_east_rows.py` (88) Recover split sides from paired ends and fit alternating pier positions. imports -> onz_slabs
 - `onz_families.py` (144) Find repeats of one reviewed paired-balcony end and group its neighbouring walls. imports -> onz_slabs
+- `onz_south_data.py` QGIS Python: south extension data (LiDAR ground for the whole context, 2025 ortho + WMS corner, strip BDOT footprints, extended visible manifest).
+- `onz_south.py` Blender builder for manifest key south: new terrain, re-seated walls/trees/cars, whole edge buildings, strip masses. imports -> onz_context_render, onz_facade_auto
+- `facade_auto_merge.py` Merge facade_auto JSONs (later tags win, --drop edge ids).
 - `onz_facade_auto.py` Blender builder for facade_auto JSON (manifest key auto_facades). imports -> onz_landmarks, onz_pzu, onz_q22 · used by <- onz_context_render
 - `onz_glass.py` (104) Match survey edges once, then texture only the selected wall panels. imports -> rondo1_study · used by <- onz_study
 - `onz_landmarks.py` (569) Spektrum, WFC and SKYSAWA, rebuilt on a copy of the Q22 September still. imports -> onz_q22 · used by <- onz_context_render, onz_twarda4

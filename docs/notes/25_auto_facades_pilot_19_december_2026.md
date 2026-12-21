@@ -69,3 +69,10 @@ Scene: `output/Warsaw_auto_pilot.blend` = Warsaw_PZU.blend + auto facades. Rende
 - Towers over 90 m (facade_towers.py, builder `towers`): the context towers were much lower than the LiDAR, so a mullion overlay stuck out like scaffolding. Now rebuilt: glass walls topped by the LiDAR top along each wall (1.5 m samples, 0.8 m inside), mullions every 1.5 m, spandrel band per storey, stepped roof heightfield (1 m cells, 0.25 m steps), context replaced. 15 towers, 33k faces; Warsaw Spire and Varso spires kept. Tints and spacing inferred.
 - Scene combines auto facades, towers and Palace v3 (manifest Warsaw_auto_city3_manifest.json, base Warsaw_PZU.blend). Final 1080p 202 s, verify exit 0, min free 8.2 GiB.
 - Next: tower glass reads very dark; per-tower facade patterns for landmarks (Zlota 44, InterContinental, Spire) in step 2; LOD radius (near 380 m of (0,420)) depends on the camera path.
+
+## City v4: south extension (21 Dec 2026)
+- Strip y -1000..-450 added. 44,253 of 44,254 z21 oblique tiles fetched (~300 MB, ~50 min; onz_area_tiles.py scene --bounds -1050 -1000 1550 -450 --relief 80).
+- onz_south_data.py: context terrain rebuilt from the 30-sheet LiDAR ground (69.6% cells observed; old terrain differed by median 1.15 m, p95 6.46 m: the cause of the dark seam against Google's ground). 2025 ortho sheets lack the SE corner (x 200..1560): filled from GUGiK WMS StandardResolution (WMS 1.3.0, northing-first bbox; the server returns blank images intermittently, so retry until stddev > 5).
+- 672 new footprints + 44 edge buildings made whole (Varso 155435 and Warsaw Spire 141019 were towers on clipped footprints).
+- facade_auto south4: 460 buildings, 428 measured, 14.7 min with 3 workers. Merged city4: 1627 buildings, 1486 measured. Towers: 27 (12 new, 60-207 m).
+- Final render 177 s, verify exit 0. Inferred: all tower glass uses the generic tower tints; Varso, Zlota 44 and Zlote Tarasy need landmark treatment (step 2).
