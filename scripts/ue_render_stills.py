@@ -72,6 +72,19 @@ def start(view):
     set_ev(cc, job.get("ev100", [15.0])[0])
     cc.set_editor_property("post_process_blend_weight", 1.0)
     ues.set_level_viewport_camera_info(loc, rot)
+    # The viewport streams nothing when the editor window is hidden or the screen is locked: register the
+    # capture pose with Cesium's camera manager so the tileset loads for it regardless.
+    state["ccam"] = None
+    try:
+        mgr = unreal.CesiumCameraManager.get_default_camera_manager(world)
+        cam = unreal.CesiumCamera()
+        cam.set_editor_property("viewport_size", unreal.Vector2D(1920, 1080))
+        cam.set_editor_property("location", loc)
+        cam.set_editor_property("rotation", rot)
+        cam.set_editor_property("field_of_view_degrees", math.degrees(2*math.atan(18.0/c["lens"])))
+        state["ccam"] = (mgr, mgr.add_camera(cam))
+    except Exception as ex:
+        log("cesium camera not added", repr(ex))
     state.update(view=view, ticks=0, cam=cap, shot=0)
     log("view", view, "camera", [round(v) for v in (loc.x, loc.y, loc.z)])
 
@@ -122,6 +135,8 @@ def step():
         log("shot", state["view"], "load", prog, "ticks", state["ticks"])
     elif state["shot"] and state["ticks"] > state["shot"]+90:
         eas.destroy_actor(state["cam"])
+        if state.get("ccam"):
+            state["ccam"][0].remove_camera(state["ccam"][1])
         state["view"] = None
 
 
