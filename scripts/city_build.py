@@ -23,6 +23,7 @@ TAG = argv[0]
 opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d
 HEROES = ["WFC | Survey facade", "Warsaw | Palace of Culture v2", "Spektrum | Survey facade", "SKYSAWA | Survey facade",
           "Q22 | September", "PZU Tower | Jana Pawla II 24", "Cosmopolitan | Twarda 4"]
+LANDMARKS = {64451, 155435, 147421, 27164, 91041, 61848, 155928, 32407, 127865, 141019, 120813}      # fids drawn by city_landmarks.py
 SHOTS = {  # position, aim, lens
     "river": ((4350, 1250, 470), (1000, 170, -40), 34),
     "wola": ((-1500, -1150, 420), (700, 230, -40), 32),
@@ -381,6 +382,10 @@ def build():
             for s in ob.material_slots: flood(s.material)
         for s in ob.material_slots:
             if s.material and s.material not in lit: lit.add(s.material); glassy_only(s.material)
+    with bpy.data.libraries.load(str(ROOT / "output/Warsaw_landmarks_v1.blend")) as (a, new):
+        new.objects = [o for o in a.objects if o.startswith("LM | ")]
+    for ob in new.objects: bpy.context.scene.collection.objects.link(ob)
+    log("hand-composed towers", len(new.objects))
     log("landmarks", [o.name for o in b.objects], "replace", len(drop), "footprints")
     log("landmark materials", sorted({s.material.name for o in b.objects for s in o.material_slots if s.material})[:60])
     keep = ~np.isin(bd["wb"], list(drop)); rk = ~np.isin(bd["rb"], list(drop))
@@ -393,9 +398,11 @@ def build():
     dm = detail(); tk = ~np.isin(bd["tb"], list(drop)); tv = bd["tv"][tk]
     ob = mesh("City | trim", tv, np.full(len(tv), 4), mats=[dm]); face_attr(ob, "tone", bd["tc"][tk], True)
     ek = ~np.isin(bd["eb"], list(drop)); e = bd["ex"][ek]
-    X = boxes(e[:, :3], e[:, 3:6], e[:, 6]); F = (BOX[1:][None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4)
-    ob = mesh("City | detail boxes", X, np.full(len(F), 4), F, [dm]); face_attr(ob, "tone", np.repeat(e[:, 7:10], 5, 0), True)
-    log("trim", len(tv), "boxes", len(e))
+    X = boxes(e[:, :3], e[:, 3:6], e[:, 6]); F = BOX[1:][None] + (np.arange(len(X)) * 8)[:, None, None]
+    fac = np.isclose(e[:, 4:5], np.outer((.16, .24, .30, .38), (1, .84)).ravel()[None], atol=2e-3).any(1); pier = fac & (e[:, 5] > e[:, 3]); floor = fac & ~pier
+    see = np.ones((len(X), 5), bool); see[pier] = (False, True, True, False, True); see[floor] = (True, True, False, False, False)      # only faces that can be seen: memory
+    F = F[see]; ob = mesh("City | detail boxes", X, np.full(len(F), 4), F, [dm]); face_attr(ob, "tone", np.repeat(e[:, 7:10], see.sum(1), 0), True)
+    log("trim", len(tv), "boxes", len(e), "faces", len(F))
     log("walls", int(keep.sum()))
     rn = bd["rn"]; rv = bd["rv"][np.repeat(rk, rn)]
     V, Nn, C, K = [rv], [rn[rk]], [bd["rc"][rk]], [bd["rk"][rk]]
@@ -460,7 +467,7 @@ def build():
     X = lp[:, None, [0, 1, 3]] + o[None] + (0, 0, 8.5); F = (f[None] + (np.arange(len(lp)) * 6)[:, None, None]).reshape(-1, 3)
     mesh("City | lamps", X, np.full(len(F), 3), F, [simple("City | lamp", (.3, .3, .3), .5, emit=SODIUM, power=45)])
 
-    tw = [t for t in json.loads((D / "towers.json").read_text()) if t[0] - 0 > 70]
+    tw = [t for t in json.loads((D / "towers.json").read_text()) if t[0] - 0 > 70 and t[4] not in LANDMARKS]      # the landmarks bring their own masts and beacons
     X = boxes(np.array([(t[1], t[2], t[0] + 1.5) for t in tw]), (.7, .7, .9)); F = (BOX[None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4)
     mesh("City | beacons", X, np.full(len(F), 4), F, [simple("City | beacon", (.3, .02, .02), .4, emit=(1, .03, .02), power=60)])
     X = []                                                                   # masts the DSM grid cannot hold (heights approximate)
@@ -622,7 +629,7 @@ def render(shot, name):
     cam.location = pos; cam.rotation_euler = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y").to_euler(); sc.camera = cam
     r = sc.render; r.engine = "BLENDER_EEVEE"; w = int(opt("--size", 1600)); r.resolution_x, r.resolution_y, r.resolution_percentage = w, w * 9 // 16, 100
     e = sc.eevee; e.taa_render_samples = int(opt("--samples", 48)); e.use_raytracing = True; e.ray_tracing_options.resolution_scale = "2"
-    e.shadow_pool_size = "1024"; e.shadow_resolution_scale = .6; e.use_shadows = True
+    e.shadow_pool_size = "512"; e.shadow_resolution_scale = .6; e.use_shadows = True
     r.filepath = str(ROOT / f"output/renders/{TAG}_{shot}_{name}.png"); r.image_settings.file_format = "PNG"
     t = time.time(); bpy.ops.render.render(write_still=True); log("render", shot, name, f"{time.time() - t:.0f} s")
 

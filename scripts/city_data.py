@@ -47,6 +47,9 @@ PALETTE = {  # linear-ish sRGB wall colours, picked at random where nothing was 
 PALETTE = {k: np.array([[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] for h in v.split()]) for k, v in PALETTE.items()}
 
 
+LANDMARKS = {64451, 155435, 147421, 27164, 91041, 61848, 155928, 32407, 127865, 141019, 120813}
+
+
 def log(*a):
     print(f"[{time.time() - T:5.0f}s]", *a, flush=True)
 
@@ -289,6 +292,8 @@ def main():
             c = .75 * q + .25 * c
         if t in (SLAB, FLATS, SOCREAL, TENEMENT, OFFICE, PUBLIC):
             c = c * rng.uniform(.80, .95)
+        if c[2] > c[0] and t != GLASS:                                   # shaded photos turn plaster blue: pull it back to a slightly warm grey
+            c = .25 * c + .75 * c.mean() * np.array((1.03, 1.0, .95))
         b["wall"] = np.clip(c, .05, .88)
     log("types", dict(count))
 
@@ -357,14 +362,18 @@ def main():
             g = colour if colour is not None else (q[7],) * 3
             EX.append((*q[:7], *g)); EB.append(k)
 
-    lofts, member = {}, {}
+    lofts, member, RELIEF = {}, {}, {}
     if (OUT / "lofts.json").exists():
         for q in json.loads((OUT / "lofts.json").read_text()):
             lofts[max(q["ids"], key=lambda i: next((b["h"] for b in B if b["fid"] == i), 0))] = q
             member.update({i: q for i in q["ids"]})
     log("fitted towers", len(lofts))
     for k, b in enumerate(B):
-        if b["fid"] in member:                                           # the fitted tower replaces the tall prisms, podiums stay
+        if b["fid"] in LANDMARKS:                                        # hand-composed in city_landmarks.py, only a low podium stays
+            b["tiers"] = [(p, z) for p, z in b["tiers"] if z < b["base"] + .25 * b["h"]]
+            if not b["tiers"]:
+                continue
+        elif b["fid"] in member:                                           # the fitted tower replaces the tall prisms, podiums stay
             q, rec = member[b["fid"]], recipes[b["fid"]]
             b["roof"] = np.array((.44, .44, .43))
             if b["fid"] in lofts:
@@ -374,9 +383,11 @@ def main():
                 P1.extend([(1.2, 1.2, GLASS)] * m if full else [(1.02, 1.02, GLASS)] * m); P2.extend([(.32, seed[k], f["floors"])] * m)
                 P3.extend([(0., 1., i[0]) for i in f["info"]]); P4.extend([(rec.get("corner", 0.), rec.get("crown", 0.), i[1]) for i in f["info"]])
                 P5.extend([(.5 if rec["pattern"] in ("punched", "grid") else .82, float(not full), rec.get("mech", 0.))] * m)
-                trim(k, f["trim"], frame); roofface(k, f["cap"], 0)
-                for r_ in f["roof"]:
-                    roofface(k, [tuple(v) for v in r_], 0)
+                trim(k, f["trim"], frame); rim = np.array(q["rim"]); ring_ = np.array(q["rings"][-1])      # a clean deck just under the rim, tidy plant on it
+                roofface(k, [(*v, z - 1.1) for v, z in zip(ring_, rim)], 0)
+                inner = Polygon(ring_).buffer(0)
+                if np.ptp(rim) < 5 and inner.geom_type == "Polygon" and inner.area > 90:
+                    boxes(k, cs.plant(inner, float(rim.min()) - 1.1, "office", q["top"] - q["base"], rng, True))
             b["tiers"] = [(p, z) for p, z in b["tiers"] if z < b["base"] + .42 * (q["top"] - q["base"])]
             if not b["tiers"]:
                 continue
@@ -413,7 +424,9 @@ def main():
         close = centre[k] < 3000
         lean = [(q, z) for q, z in b["tiers"]]
         carve = (bool(rec) and (h > 24 or centre[k] < 1800) or (t == OFFICE and h > 24)) and centre[k] < 4200      # members as geometry, glass behind
-        depth = .16 if ww > .9 else .30 if metal > .6 else .38
+        plain = not carve and not rec and centre[k] < 2300 and h > 9 and t in (TENEMENT, SOCREAL, SLAB, FLATS, OFFICE, PUBLIC, GLASS, OLD)     # ordinary blocks: piers and floors around recessed windows
+        carve = carve or plain
+        depth = .24 if plain else .16 if ww > .9 else .30 if metal > .6 else .38
         for n, (p, z1) in enumerate(lean):
             z0 = b["low"] - .6 if n == 0 else first - .2
             if n:   # stand on the highest lower tier that contains this one
@@ -446,9 +459,10 @@ def main():
                         rows = cs.balconies(np.array((ax, ay)), np.array((bx, by)), base, pitch, int(v1), bm, cols, 1.35 if t == FLATS else 1.1)
                         tone = [np.clip(wall * 1.12, 0, .92), wall * .72, np.array((.50, .54, .56))][int(seed[k] * 3)]
                         boxes(k, rows, tone); share = 0.
-                    if carve and bays and not panels and len(EX) < 800000:
-                        rows = []
+                    if carve and bays and not panels and len(EX) < 1150000:
+                        rows = []; first_box = len(EX)
                         cs.relief(np.array((ax, ay)), np.array((bx, by)), max(z0, base), z1, base, pitch, bm, u0, bays, ww, wh, depth, rows); boxes(k, rows, wall)
+                        if plain: RELIEF[len(WV) - 1] = (first_box, len(EX))
                         P1.append((1.2, 1.2, t))
                     else:
                         P1.append((ww if bays else 0, wh, t))
@@ -496,16 +510,17 @@ def main():
     log("trim quads", len(TV), "boxes", len(EX))
     # party walls: the part of a wall that touches a neighbour is blind above it
     hit = tree.query(shapely.points(np.array(probe)), predicate="within")
-    blind = 0
+    blind = 0; cut = np.ones(len(EX), bool)
     P1 = np.array(P1, np.float32)
     for a, j in hit.T:
         k, w = owner[a]
         if j != k and (B[k]["h"] < 30 or B[j]["h"] > .8 * B[k]["h"]):
             P1[w, 0] = 0; blind += 1
-    log("walls", len(WV), "blind", blind, "roofs", len(RN), "with holes", len(HOLES))
+            if w in RELIEF: cut[slice(*RELIEF[w])] = False
+    log("relief walls", len(RELIEF), "boxes kept", int(cut.sum())); log("walls", len(WV), "blind", blind, "roofs", len(RN), "with holes", len(HOLES))
     np.savez(OUT / "buildings.npz", wv=np.array(WV, np.float32), uv=np.array(WUV, np.float32), wc=np.array(WC, np.float32), p1=P1,
              p2=np.array(P2, np.float32), p3=np.array(P3, np.float32), p4=np.array(P4, np.float32), p5=np.array(P5, np.float32), gc=np.array(GC, np.float32), cc=np.array(CC, np.float32),
-             tv=np.array(TV, np.float32), tc=np.array(TC, np.float32), tb=np.array(TB, np.int32), ex=np.array(EX, np.float32), eb=np.array(EB, np.int32), rv=np.array(RV, np.float32), rn=np.array(RN, np.int32),
+             tv=np.array(TV, np.float32), tc=np.array(TC, np.float32), tb=np.array(TB, np.int32), ex=np.array(EX, np.float32)[cut], eb=np.array(EB, np.int32)[cut], rv=np.array(RV, np.float32), rn=np.array(RN, np.int32),
              rc=np.array(RC, np.float32), rk=np.array(RK, np.float32),
              wb=np.array(WB, np.int32), rb=np.array(RB, np.int32), fid=np.array([b["fid"] for b in B]), centre=cen,
              height=np.array([b["h"] for b in B]), palace=np.array(["Pałac Kultury" in b["name"] for b in B]))

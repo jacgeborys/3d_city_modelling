@@ -38,3 +38,10 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - Method: outline radius per 2 degrees and 4 m level from wall returns, DSM where glass gave none; corners from line fits; uprights straightened, `CURVED` towers follow a polynomial. Rim plane and roof grid from the DSM. The recipe facade is then wrapped on it.
 - Colour caution (user): mirror glass in the obliques shows reflected ground. Marriott corrected to green; Towarowa and other brown or dark glass towers unverified.
 - Weak: roof grids look lumpy close up, Spire's waist is very mild, Zlota 44's sail only partly there, dusk offices still blocky.
+
+## v4: hand-composed landmarks, relief on ordinary blocks (same day)
+- `city_landmarks.py`: Varso, Warsaw Unit, Zlota 44, InterContinental, Marriott, Chalubinskiego 8, Atlas Tower, Skyliner, Skylight, Warsaw Spire. Kit: wall line or two corner curves -> rooms, slabs, blinds, separate lites, mullions, ledges; 32k-88k faces each. IDs in `LANDMARKS` (city_data.py and city_build.py); Marriott has two footprints (155928, 64451).
+- Measured: outlines, setbacks, crowns, Spire waist, InterContinental cut-out (24-66 m, north-east corner), Zlota 44 (south wall two planes creased at 88 m, tapering south-east facet, sail as a separate curved sheet with a slanted top). Inferred: bays, rooms, blinds, lights, sign sizes.
+- Fillers: blocks over 9 m within 2.3 km get piers and floor bands as geometry (`RELIEF`), blind party walls excluded. Blue-shifted measured plaster is pulled back to warm grey.
+- Memory: the build needs ~2 GB, video memory spills to RAM and grows per shot, so one process per shot (2.1-4.4 GB stayed free). Matters for the later animation.
+- Weak: blocks now rather uniform grey, thin horizon line, Marriott podium and some generic offices still too bright at dusk.
