@@ -95,11 +95,12 @@ def glass_and_stone():
         b = next((q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"), None); name = m.name.lower()
         if not b: continue
         N.tree = m.node_tree; c = b.inputs["Base Color"]; get = lambda: N(c.links[0].from_socket) if c.is_linked else vec(*c.default_value[:3]); mul = lambda k: m.node_tree.links.new(N(N.node("ShaderNodeVectorMath", [get(), k], operation="MULTIPLY").outputs[0]).s, c)
-        if "palace v2" in name and not any(k in name for k in ("glass", "void", "hand", "dial", "copper", "metal", "gilt")): mul((1.16, 1.0, .76))
+        if "palace v2" in name and not any(k in name for k in ("glass", "void", "hand", "dial", "copper", "metal", "gilt", "patina", "stain", "seam", "bulb", "goldpaint", "steel", "dish")): mul((1.16, 1.0, .76))
         elif not name.startswith(("fly", "city", "real")) and "palace" not in name and any(k in name for k in ("glass", "glaz", "pane")): mul((.50, .58, .70)); n += 1
     print("REAL glass", n, flush=True)
 
 
 def apply():
     glass_and_stone()
-    C.shade = shade; remap("City | facade", C.facade()); remap("City | roof", roof()); trees(); plant(); spire()
+    C.shade = shade; remap("City | facade", C.facade()); remap("City | roof", roof()); trees(); plant()
+    if not bpy.data.objects["Warsaw | Palace of Culture v2"].get("top v3"): spire()      # city_palace_top.py brings its own spire

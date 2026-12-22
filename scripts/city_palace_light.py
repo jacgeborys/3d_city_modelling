@@ -42,11 +42,11 @@ def relight(ob, ground=-1.):
             on = (r < ramp(k * k, 0., 1., .10, .42)) * clamp01(night() * 9 - q * 7); links.new(mix(q, (1., .56, .26), (1., .80, .56)).s, b.inputs["Emission Color"]); links.new((on * ramp(q, 0., 1., .25, 1.1)).s, b.inputs["Emission Strength"]); continue
         # stone is not one tone: soot under ledges and in recesses, streaks, paler tower
         streak = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x * .55, y * .55, z * .05), "Scale": 1., "Detail": 5., "Roughness": .6}).outputs[0]); blotch = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x, y, z), "Scale": .045, "Detail": 3.}).outputs[0])
-        if name not in ("spire", "gilt", "dial", "hand", "copper", "metal"):
+        if name not in ("spire", "gilt", "dial", "hand", "copper", "metal", "patina", "goldpaint", "dish", "bulb"):
             tone = ramp(op, .15, .95, .58, 1.04) * ramp(streak, .3, .7, .84, 1.08) * ramp(blotch, .35, .65, .88, 1.06) * ramp(z, 0., 190., .90, 1.06) * ramp(h, 0., 3., .86, 1.); col = scale(col, tone); links.new(col.s, c)
         # lamp pools rise from every ledge and die out; wings stay dim, the shaft is stronger, the crown is brightest
         level = ramp(base, 12., 45., .26, .66) + ramp(base, 60., 150., 0., .06); reach = ramp(base, 10., 60., 12., 34.); fall = N.m("EXPONENT", h * -1 / reach); lamp = N.m("SINE", (x * .84 + y * .54) * .7) * N.m("SINE", (y * .84 - x * .54) * .7)
         glow = level * (got * fall * ramp(lamp, -.6, .6, .72, 1.2) + .05 + .13 * op); 
         glow = glow * ramp(split(N(N.node("ShaderNodeNewGeometry").outputs["True Normal"]))[2], .5, .9, 1., .22)      # flat roofs get no floodlight
-        if name in ("spire", "gilt", "dial"): glow = N.m("MAXIMUM", glow, .42)
+        if name in ("spire", "gilt", "dial", "goldpaint"): glow = N.m("MAXIMUM", glow, .42)
         tint = mix(ramp(base, 20., 110.), (1., .62, .32), (1., .84, .62)); links.new(mix(1., tint, col, "MULTIPLY").s, b.inputs["Emission Color"]); links.new((night() * glow * 1.7).s, b.inputs["Emission Strength"])

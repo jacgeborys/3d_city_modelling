@@ -40,3 +40,11 @@ a string course over the taller ground floor, and glossy greenish glass mixed wi
 Cladding gets procedural soot streaks (noise stretched vertically). 3546 windows (v2 had 6096 paired ones), 117k faces.
 palace_hero moved south-east (clear view); palace_close and palace_wingclose added.
 Renders: output/renders/Warsaw_palace_v3_*.png.
+
+## Top v3 (23 December 2026, scripts/city_palace_top.py)
+Everything above 112.3 m is cut off the v2 mesh and rebuilt in memory (26.6k faces); nothing is saved in the .blend.
+- Measured (LiDAR ledges and half-widths): cornice 133, roof 135.5, antenna deck 137.5, balcony 153, cornices 161.6 and 164.6, clock ledge 177, eaves 183.5, roof profile, antenna rings, ring at 226, tip 238.6.
+- Read from rectified obliques: five gallery openings 4.32 m apart between solid corner bays, balls and obelisks alternating on the attic, scrolled gables on the corners, arches at 0, 3.45 and 5.9 m, dial with Roman numerals and plaster ring, triangular niches in the frieze, ribs and slit windows of the roof.
+- Correction: v2 had the dial centre at 177.3 m. That is the ledge above the clock; the dial centre is about 172.3 m.
+- Inferred: relief depths, positions of dishes and masts, rust pattern, block pattern of the masonry.
+- The z21 mosaics are not a clean parallel projection for tall towers: near the top the picture is shifted by about 5-10 m sideways and up and enlarged about 10 %. Take proportions from the photo and heights from LiDAR.
