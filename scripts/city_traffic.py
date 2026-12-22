@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString
 
 ROOT = Path(__file__).resolve().parents[1]; D = ROOT / "data/work/city"; DB = "D:/QGIS/bdot_basemap/Warszawa/"
-OX, OY = 636409., 487105.; SECONDS = float(sys.argv[1]) if len(sys.argv) > 1 else 30.; T0 = time.time(); rng = np.random.default_rng(11)
+OX, OY = 636409., 487105.; SECONDS = float(sys.argv[1]) if len(sys.argv) > 1 and __name__ == "__main__" else 30.; T0 = time.time(); rng = np.random.default_rng(11)
 CX0, CY0, R = 200., 450., 3300.; KEY = .25; WARM = 150.; DT = .25
 SPEED = {"droga główna ruchu przyśpieszonego": 18.5, "droga główna": 13.9, "droga zbiorcza": 12.5, "droga lokalna": 8.5, "droga dojazdowa": 7.}
 GAP = {"droga główna ruchu przyśpieszonego": 34, "droga główna": 38, "droga zbiorcza": 55, "droga lokalna": 170, "droga dojazdowa": 300}
@@ -223,6 +223,7 @@ def photos():
     c = cv2.imdecode(np.fromfile(str(A / "core.jpg"), np.uint8), 1); r = int((490600 - s - n) / .5); k = int((w - 634600) / .5); c = c[r:r + 1400, k:k + 1400]; a = np.clip(a.astype(np.float32) * (c.reshape(-1, 3).mean(0) / a.reshape(-1, 3).mean(0)), 0, 255).astype(np.uint8); photo(rows, E, a, D / "oldtown_clean.jpg", w, s, n, .2)
 
 
-mode = sys.argv[2] if len(sys.argv) > 2 else "all"
-if mode != "photo": moving()
-if mode != "sim": photos()
+if __name__ == "__main__":
+    mode = sys.argv[2] if len(sys.argv) > 2 else "all"
+    if mode != "photo": moving()
+    if mode != "sim": photos()

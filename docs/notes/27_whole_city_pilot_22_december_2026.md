@@ -63,3 +63,11 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 ## Realism pass v1, tuned against real photos
 - Ten Commons photos in data/raw/ref_photos (credits.json, not committed). Cameras solved for two: Plac Defilad (median error about 12 px of 3840, reliable) and Plac Narutowicza (towers fit, but position weakly held: the foreground is shifted).
 - Tone curve AgX -> Khronos PBR Neutral, less daytime haze, contact shade, off-white plaster with streaks, 61k rooftop units on 10k flat roofs (invented), leaf-tuft trees in several greens, darker glass, ochre Palace, lattice spire on a dark bulb.
+
+## Vector ground (23 December 2026)
+- city_ground.py draws BDOT10k roads, paths, squares and greenery plus OSM paths and lawns at 4x, then stores signed distance to the edge (16 steps a metre) in RGBA: asphalt, paving, soft paths, lawns. The shader cuts the edge, so it stays sharp up close with a 0.75 m map (6 km core; 1.75 m for 14 km).
+- Real: axes, widths, materials, lawns, 3,503 crossings, tram and rail tracks. Inferred: paving between pavement and wall, kerbs, lane count and dashes, 6 m panels on large squares, surface colours.
+- Yards and anything unmapped still show the aerial photo, softened.
+- 35.5k of 444k trees removed: on roads, inside buildings, on park paths.
+- Fixed: roof units floated beside concave roofs (inside test used "any crossing" instead of odd count): 61k -> 35k units.
+- Left: bridges and viaducts keep the old deck material; old static cars are still in the .blend and are removed only by city_aerials.py; dense parks look like uniform carpets of small trees.

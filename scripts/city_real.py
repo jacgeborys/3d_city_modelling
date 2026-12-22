@@ -59,7 +59,7 @@ def plant():
     for i in pick:
         v = co[lv[ls[i]:ls[i] + lt[i]]]; e = np.roll(v, -1, 0) - v; j = int(np.argmax(np.hypot(e[:, 0], e[:, 1]))); yaw = math.atan2(e[j, 1], e[j, 0]); c = v.mean(0); x, y = v[:, 0], v[:, 1]; x2, y2 = np.roll(x, -1), np.roll(y, -1)
         for _ in range(int(min(ar[i] / 55, 45) * r.uniform(.6, 1.4)) + 1):
-            q = r.uniform(v[:, :2].min(0), v[:, :2].max(0)); t = c[:2] + (q - c[:2]) * 1.16; ok = lambda p: ((y > p[1]) != (y2 > p[1])) @ (p[0] < (x2 - x) * (p[1] - y) / np.where(y2 == y, 1e-6, y2 - y) + x) % 2 == 1
+            q = r.uniform(v[:, :2].min(0), v[:, :2].max(0)); t = c[:2] + (q - c[:2]) * 1.16; ok = lambda p: np.count_nonzero(((y > p[1]) != (y2 > p[1])) & (p[0] < (x2 - x) * (p[1] - y) / np.where(y2 == y, 1e-6, y2 - y) + x)) % 2 == 1
             if not (ok(q) and ok(t)): continue
             h = r.choice(4, p=[.42, .30, .20, .08]); s = [(.55, r.uniform(.6, 1.6), r.uniform(.5, .9)), (.22, .22, r.uniform(.4, .8)), (r.uniform(.8, 2.), r.uniform(.6, 1.3), r.uniform(.5, .9)), (2.2, 1.6, 1.35)][h]
             if ar[i] < 200 and h == 3: continue
@@ -95,7 +95,7 @@ def glass_and_stone():
         b = next((q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"), None); name = m.name.lower()
         if not b: continue
         N.tree = m.node_tree; c = b.inputs["Base Color"]; get = lambda: N(c.links[0].from_socket) if c.is_linked else vec(*c.default_value[:3]); mul = lambda k: m.node_tree.links.new(N(N.node("ShaderNodeVectorMath", [get(), k], operation="MULTIPLY").outputs[0]).s, c)
-        if "palace v2" in name and not any(k in name for k in ("glass", "void", "hand", "dial", "copper", "metal", "gilt", "patina", "stain", "seam", "bulb", "goldpaint", "steel", "dish")): mul((1.16, 1.0, .76))
+        if "palace v2" in name and not any(k in name for k in ("glass", "void", "hand", "dial", "copper", "metal", "gilt", "patina", "stain", "seam", "bulb", "goldpaint", "steel", "dish")): mul((1.05, 1.0, .87))
         elif not name.startswith(("fly", "city", "real")) and "palace" not in name and any(k in name for k in ("glass", "glaz", "pane")): mul((.50, .58, .70)); n += 1
     print("REAL glass", n, flush=True)
 

@@ -116,14 +116,6 @@ def compositor():
 
 
 # ---------------------------------------------------------------- surfaces
-def ground():
-    m, put = material("Fly | ground"); x, y, z = split(N(N.node("ShaderNodeNewGeometry").outputs["Position"])); c = C.aerial(x, y)
-    u, v = (x - 850) / 700, (y - 1240) / 700; near = N(N.node("ShaderNodeTexImage", [vec(u, v, 0.)], image=C.image("oldtown_clean.jpg"), extension="EXTEND").outputs[0])
-    e = N.m("MAXIMUM", (u - .5).abs(), (v - .5).abs()); c = mix(ramp(e, .47, .497, 1., 0.), c, near); fine = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x, y, z), "Scale": .9, "Detail": 6., "Roughness": .7}).outputs[0]); c = scale(rich(c, 1.2), ramp(fine, .3, .7, .38, .47))
-    r, g, b = split(c); grey = ramp(N.m("MAXIMUM", (r - g).abs(), (g - b).abs()), .008, .03, 1., 0.) * ramp(g, .16, .07); worn = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x, y, z), "Scale": .06, "Detail": 5.}).outputs[0])
-    return put(Base_Color=c, Roughness=.92 - grey * ramp(worn, .4, .65, .10, .42), Emission_Color=scale(mix(1., c, C.SODIUM, "MULTIPLY"), C.lampglow(x, y) * night() * .80), Emission_Strength=1.)      # asphalt is polished in places
-
-
 def river():
     m, put = material("Fly | water"); p = N(N.node("ShaderNodeNewGeometry").outputs["Position"]); x, y, z = split(p); t = scene_value("clock")
     n = lambda s, d, w, q: N(N.node("ShaderNodeTexNoise", {"Vector": q, "W": w, "Scale": s, "Detail": d, "Roughness": .62}, noise_dimensions="4D").outputs[0])
@@ -256,7 +248,7 @@ def main():
     for i in bpy.data.images:
         if i.name.startswith("core.jpg"): i.filepath = str(D / "core_clean.jpg"); i.reload()
     aerial_image = C.image; C.image = lambda n, colour=True: aerial_image("core_clean.jpg" if n == "core.jpg" else n, colour)
-    swap("City | ground", ground()); swap("City | water", river()); swap("City | concrete", deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); relight(bpy.data.objects["Warsaw | Palace of Culture v2"]); import city_real; city_real.apply(); F = vehicles(); w, sun = world(); comp = compositor()
+    import city_ground_mat as G; swap("City | ground", G.ground()); G.marks(); G.thin_trees(); swap("City | water", river()); swap("City | concrete", deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); relight(bpy.data.objects["Warsaw | Palace of Culture v2"]); import city_real; city_real.apply(); F = vehicles(); w, sun = world(); comp = compositor()
     before = sum(i.size[0] * i.size[1] * 4 for i in bpy.data.images) / 1e6; bpy.data.orphans_purge(do_recursive=True)      # replaced materials and their images only cost memory (nothing is saved)
     print("FLY images MB", round(before), "->", round(sum(i.size[0] * i.size[1] * 4 for i in bpy.data.images) / 1e6), [(i.name[:28], i.size[0], i.users) for i in sorted(bpy.data.images, key=lambda i: -i.size[0] * i.size[1])[:6]], flush=True)
     sc.view_settings.look = "None"; sc.view_settings.view_transform = "Khronos PBR Neutral"; r = sc.render; r.engine = "BLENDER_EEVEE"; wd = int(opt("--size", 1280)); r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = wd, wd * 9 // 16, 100, FPS

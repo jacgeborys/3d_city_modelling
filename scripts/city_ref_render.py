@@ -21,7 +21,7 @@ def main():
     for i in bpy.data.images:
         if i.name.startswith("core.jpg"): i.filepath = str(C.D / "core_clean.jpg"); i.reload()
     im = C.image; C.image = lambda n, colour=True: im("core_clean.jpg" if n == "core.jpg" else n, colour)
-    F.swap("City | ground", F.ground()); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); F.relight(bpy.data.objects["Warsaw | Palace of Culture v2"])
+    import city_ground_mat as G; F.swap("City | ground", G.ground()); G.marks(); G.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); F.relight(bpy.data.objects["Warsaw | Palace of Culture v2"])
     if "--plain" not in C.argv:
         import city_real; city_real.apply()
     else: F.swap("City | facade", C.facade())
