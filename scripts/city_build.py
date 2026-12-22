@@ -27,9 +27,12 @@ SHOTS = {  # position, aim, lens
     "river": ((4350, 1250, 470), (1000, 170, -40), 34),
     "wola": ((-1500, -1150, 420), (700, 230, -40), 32),
     "low": ((900, -900, 210), (120, 60, 50), 30),
+    "onz": ((560, -330, 200), (60, 60, 75), 32),
+    "roofs": ((1500, -900, 170), (900, -250, 10), 32),
+    "westtowers": ((-420, -620, 210), (-960, -150, 80), 32),
     "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35)}
 LOOKS = {  # night, sun elevation, sun azimuth (0 = north, clockwise), sun power, sun colour, exposure, haze colour, haze amount
-    "day": (0., 36, 138, 6.4, (1, .89, .73), -.35, (.50, .62, .78), .36),
+    "day": (0., 36, 138, 6.8, (1, .89, .73), -.35, (.36, .446, .562), .36),
     "dusk": (.8, 3.5, 292, .35, (1, .45, .25), .55, (.185, .115, .125), .62),
     "night": (1., -8, 292, 0., (1, .5, .3), .5, (.035, .045, .09), .60)}
 
@@ -155,7 +158,8 @@ def facade():
     m, put = material("City | facade")
     uv = N(N.node("ShaderNodeUVMap", uv_map="bays").outputs[0]); u, v, _ = split(uv)
     ww, wh, kind = split(attr("p1")); lit, seed, floors = split(attr("p2")); balc, shop, bay = split(attr("p3"))
-    wall = rich(attr("wall", "Color"), 1.4)
+    wall = scale(rich(attr("wall", "Color"), 1.15), .88); glass, post = attr("glass", "Color"), attr("post", "Color")
+    edge, crown, nb = split(attr("p4")); shine, panels, mech = split(attr("p5"))
     x, y, z = split(position())
     cu, cv, fu, fv = u.floor(), v.floor(), u.fract(), v.fract()
     glassy = (kind > 4.5) * (kind < 5.5); shed = (kind > 9.5) * (kind < 10.5)
@@ -172,6 +176,11 @@ def facade():
     # frame, mullion and transom in metres
     inner = (du < ww * .5 - .07 / bay) * (dv < wh * .5 - .025) * ((du > .035 / bay) + glassy > .5)
     pane = win * ((inner + glassy + ground) > .5)
+    ends = N.m("MINIMUM", u, nb - u) * bay                                   # metres to the nearer wall end
+    solid = clamp01((ends < edge) + (v > floors - crown / 3.7) * (crown > .1) + (mech > .5) * ((cv + 3).__truediv__(mech).fract() < 1 / N.m("MAXIMUM", mech, 1.)) * .999 * (mech > .5))
+    pane = pane * (1 - solid)
+    strip, _ = rand((u * 1.).floor(), (v / 2.5 + rand(u.floor(), 3., seed)[0] * 5).floor(), seed * 19)
+    pale = panels * (strip > .5)
     # balconies: whole columns of bays get a slab, a light parapet and a deep, dark recess behind it
     bal = (rcol < balc) * (v > 1.) * (v < floors - .1) * has * (1 - glassy)
     parapet = bal * (fv < .34) * (du < .46); recess = bal * (fv > .34) * (fv < .92) * (du < .46)
@@ -184,27 +193,29 @@ def facade():
     accent = mix(r3 > .5, scale(wall, .62), (.80, .79, .76))
     body = mix(parapet, body, accent)
     body = mix(recess * (1 - pane) * .85, body, scale(wall, .34))
-    frame = win * (1 - pane)
+    frame = win * (1 - pane) * (1 - solid)
+    louvre = scale(mix(ends < edge, scale(wall, .72), post), 1 - .25 * ((v * 9).fract() < .4) * (ends > edge))
+    body = mix(solid, body, louvre)
     body = mix(frame * .8, body, mix(rcol > .8, (.72, .71, .68), scale(wall, .4)))
     # shade under the lintel gives the windows depth without geometry
     lintel = ramp(fv - .54, wh * .5 - .16, wh * .5, 1., .45)
     curtain = (r1 > .62) * (1 - glassy) * (1 - ground) * .5
-    pic = mix(curtain, mix(glassy, (.035, .045, .055), scale(wall, .34)), (.42, .39, .34))
+    pic = mix(curtain, mix(pale, scale(glass, ramp(r1, 0., 1., .82, 1.12)), wall), (.42, .39, .34))
     pic = scale(pic, lintel * ramp(r2, 0., 1., .7, 1.3))
     base = mix(pane, body, pic)
     # lit windows
-    share = lit * .72 * ramp(rfl, 0., 1., .45, 1.55); share = share + glassy * (rfl > .8) * .35 + ground * .5
-    on = pane * (r2 < share) * clamp01(night() * 1.4)
+    share = lit * .62 * ramp(rfl, 0., 1., .45, 1.55); share = share + glassy * (rfl > .86) * .25 + ground * .5
+    on = pane * (1 - pale) * (r2 < share) * clamp01(night() * 1.4)
     office = ((kind > 4.5) * (kind < 6.5) + (kind > 7.5) * (kind < 9.5)) > .5
     warm = mix(r1, (1., .46, .16), (1., .68, .36)); cool = mix(r1, (1., .62, .32), (1., .84, .66))
-    glow = scale(mix(office, warm, cool), on * ramp(r1 * r1, 0., 1., .35, 2.2) * (1 - .68 * glassy) * (1 + 1.6 * ground))
+    glow = scale(mix(office, warm, cool), on * ramp(r1 * r1, 0., 1., .35, 2.2) * (1 - .74 * glassy) * ramp(fv, 0., 1., .55, 1.15) * (1 + 1.6 * ground))
     street = lampglow(x, y) * night() * ramp(v, 0., 4.5, 1., .05)
     lamp = scale(mix(1., base, SODIUM, "MULTIPLY"), clamp01(street) * .30)
     # every pane of a glass tower leans a little, so reflections break up
     geo = N.node("ShaderNodeNewGeometry")
     lean = scale(N(N.node("ShaderNodeVectorMath", [rc, (.5, .5, .5)], operation="SUBTRACT").outputs[0]), pane * .035)
     nrm = N(N.node("ShaderNodeVectorMath", [addc(N(geo.outputs["Normal"]), lean)], operation="NORMALIZE").outputs[0])
-    return put(Base_Color=base, Roughness=mix_f(pane, .85, .10), Metallic=pane * (glassy * .72 + .12), Normal=nrm,
+    return put(Base_Color=base, Roughness=mix_f(pane, .85, .10), Metallic=pane * shine * (1 - pale * .6), Normal=nrm,
                Emission_Color=addc(glow, lamp), Emission_Strength=1.)
 
 
@@ -237,6 +248,13 @@ def simple(name, colour, rough=.6, metal=0., emit=None, power=0., base=0.):
     return put(**k)
 
 
+def detail():
+    m, put = material("City | detail"); x, y, z = split(position()); c = attr("tone", "Color")
+    n = N(N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .4, "Detail": 3.}).outputs[0])
+    c = scale(c, ramp(n, .3, .7, .88, 1.08))
+    return put(Base_Color=c, Roughness=.7, Metallic=.1)
+
+
 def water_mat():
     m, put = material("City | water")
     big = N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .055, "Detail": 6., "Roughness": .65})
@@ -244,10 +262,10 @@ def water_mat():
     return put(Base_Color=(.055, .052, .038, 1), Roughness=.10, Normal=bump)
 
 
-def leaves():
+def leaves(kind="GEOMETRY"):
     m, put = material("City | trees")
-    n = N(N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .55, "Detail": 4.}).outputs[0])
-    c = scale(attr("leaf", "Color"), ramp(n, .3, .7, .8, 1.9))
+    n = N(N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .9, "Detail": 5.}).outputs[0])
+    c = scale(attr("leaf", "Color", kind), ramp(n, .3, .7, .55, 1.35))
     x, y, z = split(position())
     return put(Base_Color=c, Roughness=.9, Emission_Color=scale(mix(1., c, SODIUM, "MULTIPLY"), clamp01(lampglow(x, y)) * night() * .35), Emission_Strength=1.)
 
@@ -289,12 +307,35 @@ def boxes(centre, size, yaw=0.):
     return np.stack([p[..., 0] * k - p[..., 1] * s, p[..., 0] * s + p[..., 1] * k, p[..., 2]], -1) + np.asarray(centre)[:, None]
 
 
+def scatter(name, v, f, at, size, yaw, colour, mat):
+    """One low-poly prototype instanced at many points through geometry nodes."""
+    proto = mesh(name + " prototype", v, np.full(len(f), 3), f, [mat], smooth=True, link=False)
+    me = bpy.data.meshes.new(name); me.vertices.add(len(at)); me.vertices.foreach_set("co", np.asarray(at, np.float32).ravel())
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
+    face_attr(ob, "size", size, domain="POINT"); face_attr(ob, "turn", np.c_[np.zeros((len(yaw), 2)), yaw], domain="POINT"); face_attr(ob, "leaf", colour, True, "POINT")
+    t = bpy.data.node_groups.new(name, "GeometryNodeTree"); new = t.nodes.new
+    t.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry"); t.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    i, o, n, info, pts = new("NodeGroupInput"), new("NodeGroupOutput"), new("GeometryNodeInstanceOnPoints"), new("GeometryNodeObjectInfo"), new("GeometryNodeMeshToPoints")
+    info.inputs["Object"].default_value = proto
+    t.links.new(i.outputs[0], pts.inputs["Mesh"]); t.links.new(pts.outputs[0], n.inputs["Points"]); t.links.new(info.outputs["Geometry"], n.inputs["Instance"])
+    for key, sock in (("turn", "Rotation"), ("size", "Scale")):
+        a = new("GeometryNodeInputNamedAttribute"); a.data_type = "FLOAT_VECTOR"; a.inputs["Name"].default_value = key
+        t.links.new(next(x for x in a.outputs if x.enabled and x.name == "Attribute"), n.inputs[sock])
+    t.links.new(n.outputs[0], o.inputs[0]); ob.modifiers.new("Trees", "NODES").node_group = t
+    return ob
+
+
 def blob(level, seed):
     import bmesh
     b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=level, radius=1)
     v = np.array([p.co[:] for p in b.verts]); f = np.array([[p.index for p in q.verts] for q in b.faces]); b.free()
     r = np.random.default_rng(seed)
-    if level > 1:
+    if level > 1:                                      # a crown is several overlapping clumps, not one egg
+        w, g = blob(1, 0); V, F = [], []
+        for q in range(7):
+            a = q * 2.4 + r.uniform(-.3, .3); d = 0 if q == 0 else r.uniform(.38, .62); s = r.uniform(.42, .62) if q else .72
+            V.append(w * s * r.uniform(.85, 1.15, (len(w), 1)) + (math.cos(a) * d, math.sin(a) * d, r.uniform(-.45, .40) if q else .1)); F.append(g + q * len(w))
+        return np.vstack(V), np.vstack(F)
         k = r.normal(size=(9, 3)); k /= np.linalg.norm(k, axis=1)[:, None]
         v = v * (.80 + .34 * np.max(np.clip(v @ k.T, 0, 1) ** 5, 1))[:, None]
     return v, f
@@ -310,13 +351,26 @@ def build():
     # landmarks modelled earlier replace the generic buildings under them
     drop = set(np.flatnonzero(bd["palace"]).tolist())
     with bpy.data.libraries.load(str(ROOT / "output/Warsaw_auto_city_v4.blend")) as (a, b):
-        b.objects = [o for o in HEROES if o in a.objects]
+        b.objects = [o for o in HEROES if o in a.objects] + ["ONZ | survey envelopes"] + [o for o in a.objects if o.startswith(("R1", "Rondo 1"))]
     cen = bd["centre"]
     drop |= set(np.flatnonzero(((cen[:, 0] - 3230) / 165) ** 2 + ((cen[:, 1] - 822) / 148) ** 2 < 1).tolist())      # stadium
     for ob in b.objects: sc.collection.objects.link(ob)
     bpy.context.view_layer.update()
-    for ob in b.objects:
-
+    rondo = [o for o in b.objects if o.name.startswith(("R1", "Rondo 1"))]; body = next(o for o in b.objects if "envelopes" in o.name)
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(body.data)                               # keep only Rondo 1's surveyed body
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (72 < f.calc_center_median().x < 130 and -74 < f.calc_center_median().y < 14)], context="FACES")
+    bm.to_mesh(body.data); bm.free(); body.name = "Rondo 1 | body"
+    dark = simple("City | Rondo glass", (.05, .065, .07), .12, .6)
+    for i, m in enumerate(body.data.materials):
+        if m and ("obliques" in m.name or "interior" in m.name): body.data.materials[i] = dark
+    light_up(dark)
+    drop |= set(np.flatnonzero((bd["fid"] == 101561) | ((cen[:, 0] > 74) & (cen[:, 0] < 128) & (cen[:, 1] > -70) & (cen[:, 1] < 10) & (bd["height"] > 20))).tolist())
+    lit = set()
+    for ob in rondo + [body]:
+        for m in {q.material for q in ob.material_slots if q.material}:
+            if m not in lit and m is not dark: lit.add(m); glassy_only(m)
+    for ob in [o for o in b.objects if o not in rondo and o is not body]:
         c = np.array([ob.matrix_world @ Vector(p) for p in ob.bound_box]); lo, hi = c.min(0), c.max(0)
         inside = np.all((cen > lo[:2] + 1) & (cen < hi[:2] - 1), 1)
         tall = bd["height"] > (4 if "Palace" in ob.name else .35 * (hi[2] - lo[2]))
@@ -324,7 +378,7 @@ def build():
         if "Palace" in ob.name:
             for s in ob.material_slots: flood(s.material)
         for s in ob.material_slots:
-            if s.material and any(k in s.material.name.lower() for k in ("glass", "glaz", "window", "pane")): light_up(s.material)
+            if s.material and s.material not in lit: lit.add(s.material); glassy_only(s.material)
     log("landmarks", [o.name for o in b.objects], "replace", len(drop), "footprints")
     log("landmark materials", sorted({s.material.name for o in b.objects for s in o.material_slots if s.material})[:60])
     keep = ~np.isin(bd["wb"], list(drop)); rk = ~np.isin(bd["rb"], list(drop))
@@ -332,7 +386,14 @@ def build():
     walls = mesh("City | walls", bd["wv"][keep], np.full(keep.sum(), 4), mats=[facade()])
     uv = walls.data.uv_layers.new(name="bays"); uv.data.foreach_set("uv", bd["uv"][keep].ravel())
     face_attr(walls, "wall", bd["wc"][keep], True)
-    for k in ("p1", "p2", "p3"): face_attr(walls, k, bd[k][keep])
+    for k in ("p1", "p2", "p3", "p4", "p5"): face_attr(walls, k, bd[k][keep])
+    face_attr(walls, "glass", bd["gc"][keep], True); face_attr(walls, "post", bd["cc"][keep], True)
+    dm = detail(); tk = ~np.isin(bd["tb"], list(drop)); tv = bd["tv"][tk]
+    ob = mesh("City | trim", tv, np.full(len(tv), 4), mats=[dm]); face_attr(ob, "tone", bd["tc"][tk], True)
+    ek = ~np.isin(bd["eb"], list(drop)); e = bd["ex"][ek]
+    X = boxes(e[:, :3], e[:, 3:6], e[:, 6]); F = (BOX[1:][None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4)
+    ob = mesh("City | detail boxes", X, np.full(len(F), 4), F, [dm]); face_attr(ob, "tone", np.repeat(e[:, 7:10], 5, 0), True)
+    log("trim", len(tv), "boxes", len(e))
     log("walls", int(keep.sum()))
     rn = bd["rn"]; rv = bd["rv"][np.repeat(rk, rn)]
     V, Nn, C, K = [rv], [rn[rk]], [bd["rc"][rk]], [bd["rk"][rk]]
@@ -362,18 +423,21 @@ def build():
     mesh("City | water", V, np.full(len(V) // 3, 3), mats=[water_mat()])
     bridges(wj, dem)
 
-    sg = np.load(D / "scatter.npz"); tr = sg["trees"]; rng = np.random.default_rng(3); leaf = leaves()
+    sg = np.load(D / "scatter.npz"); tr = sg["trees"]; rng = np.random.default_rng(3); leaf = leaves(); inst = leaves("INSTANCER")
     near = np.maximum(abs(tr[:, 0] - CX), abs(tr[:, 1] - CY)) < 2600
     for name, sel, level in (("near", near, 2), ("far", ~near, 1)):
         t = tr[sel]; protos = [blob(level, s) for s in range(4)]
         for p, (v, f) in enumerate(protos):
             q = t[p::4]; h = q[:, 3]; r = np.minimum(np.clip(h * .30, 1.8, 5.2), q[:, 7] * .72) * rng.uniform(.85, 1.2, len(q))
             a = rng.uniform(0, 6.28, len(q)); c, s = np.cos(a)[:, None], np.sin(a)[:, None]
+            col = np.clip(q[:, 4:7] * rng.uniform(.75, 1.1, (len(q), 1)) * .5 + np.array([.24, .33, .15]) * .5, .02, .6)
+            if name == "near":                       # instances: 76 M triangles as plain mesh did not fit in memory
+                scatter(f"City | trees near {p}", v, f, q[:, :3] + np.c_[np.zeros((len(q), 2)), h * .58], np.stack([r, r, h * .42], 1), a, col, inst)
+                continue
             X = np.stack([(v[:, 0] * c - v[:, 1] * s) * r[:, None] + q[:, :1], (v[:, 0] * s + v[:, 1] * c) * r[:, None] + q[:, 1:2],
                           v[:, 2] * (h * .42)[:, None] + (q[:, 2] + h * .58)[:, None]], -1)
             F = (f[None] + (np.arange(len(q)) * len(v))[:, None, None]).reshape(-1, 3)
             ob = mesh(f"City | trees {name} {p}", X, np.full(len(F), 3), F, [leaf], smooth=True)
-            col = np.clip(q[:, 4:7] * rng.uniform(.75, 1.1, (len(q), 1)) * .6 + np.array([.27, .36, .17]) * .4, .02, .6)
             face_attr(ob, "leaf", np.repeat(col, len(v), 0), True, "POINT")
         log("trees", name, len(t))
 
@@ -395,7 +459,7 @@ def build():
     mesh("City | lamps", X, np.full(len(F), 3), F, [simple("City | lamp", (.3, .3, .3), .5, emit=SODIUM, power=45)])
 
     tw = [t for t in json.loads((D / "towers.json").read_text()) if t[0] - 0 > 70]
-    X = boxes(np.array([(t[1], t[2], t[0] + 1.5) for t in tw]), (1.6, 1.6, 1.6)); F = (BOX[None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4)
+    X = boxes(np.array([(t[1], t[2], t[0] + 1.5) for t in tw]), (.7, .7, .9)); F = (BOX[None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4)
     mesh("City | beacons", X, np.full(len(F), 4), F, [simple("City | beacon", (.3, .02, .02), .4, emit=(1, .03, .02), power=60)])
     X = []                                                                   # masts the DSM grid cannot hold (heights approximate)
     for key, tall in (("Varso Tower", 78), ("Warsaw Spire", 30)):
@@ -407,6 +471,14 @@ def build():
     log("scene built")
 
 
+def glassy_only(m):
+    """Lit rooms for materials that are glass by name or by finish."""
+    if not m.use_nodes: return
+    b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if any(k in m.name.lower() for k in ("glass", "glaz", "window", "pane")) or (b and not b.inputs["Roughness"].is_linked and b.inputs["Roughness"].default_value < .25):
+        light_up(m)
+
+
 def light_up(m):
     """Give a landmark's glass lit rooms after dark: one random cell per 3 m x 3.6 m."""
     if not m.use_nodes: return
@@ -414,10 +486,10 @@ def light_up(m):
     for b in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
         if b.inputs["Emission Color"].is_linked: continue
         x, y, z = split(position())
-        r, c = rand((x / 3.).floor(), (y / 3.).floor(), (z / 3.6).floor())
+        r, _ = rand((x / 3.).floor(), (y / 3.).floor(), (z / 3.6).floor()); c0, _ = rand((x / 3.).floor() + 40, (y / 3.).floor(), (z / 3.6).floor())
         k, _ = rand((z / 3.6).floor(), 4., 2.)
-        m.node_tree.links.new(mix(r, (1., .72, .42), (.85, .93, 1.)).s, b.inputs["Emission Color"])
-        m.node_tree.links.new((night() * (r < ramp(k, 0., 1., .15, .6)) * 1.1).s, b.inputs["Emission Strength"])
+        m.node_tree.links.new(mix(c0, (1., .60, .30), (1., .84, .64)).s, b.inputs["Emission Color"])
+        m.node_tree.links.new((night() * (r < ramp(k, 0., 1., .10, .45)) * ramp(c0, 0., 1., .08, .55)).s, b.inputs["Emission Strength"])
 
 
 def flood(m):
@@ -519,7 +591,7 @@ def look(name):
     clouds = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x / (z.abs() + .12), y / (z.abs() + .12), .3), "Scale": 1.1, "Detail": 7., "Roughness": .58}).outputs[0])
     cloud = {"day": (.95, .96, 1.), "dusk": (.20, .10, .11), "night": (.03, .03, .045)}[name]
     sky = mix(ramp(clouds, .52, .78, 0., .7) * ramp(z, .01, .12), sky, cloud)
-    N.tree.links.new(sky.s, bg.inputs[0]); bg.inputs[1].default_value = 1.
+    N.tree.links.new(sky.s, bg.inputs[0]); bg.inputs[1].default_value = .72 if name == "day" else 1.
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = exposure
     ms = w.mist_settings; ms.use_mist, ms.start, ms.depth, ms.falloff = True, 900, 11000, "LINEAR"
     compositor(haze, amount, name)

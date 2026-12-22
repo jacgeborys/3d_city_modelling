@@ -15,7 +15,11 @@ import shapely
 from PIL import Image
 from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon, box
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import city_shapes as cs
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +40,7 @@ STYLE = {TENEMENT: (2.5, 3.6, .46, .62, .42, .18), SOCREAL: (3.0, 3.3, .46, .52,
 PALETTE = {  # linear-ish sRGB wall colours, picked at random where nothing was measured
     TENEMENT: "cbb999 b7a68c d3c6ac a9988a c4a98a 9d9184 d8c9a4 b59b86 8f8478 c9b7a4",
     SOCREAL: "c9bfa8 b9ad97 d2c8b4 c2b299 aca18e d9cdb2", OLD: "e0c48c d9a377 cf8f6d e6d6ab c7b184 b8c0a4 dcb79a c98468 e8dcc0 a9b3b0",
-    SLAB: "d8d3c6 e2d9c0 cfd6d6 e6cfa8 d5c4b2 c9d3c4 dedede d9b999 c5cdd6 ebe1c8 cdb8a4", FLATS: "e6e3dc d6d0c5 efece6 c7bfb3 b9835f d9d9d9 a8a39b e9dfcb 9a6a50",
+    SLAB: "d8d3c6 e2d9c0 cfd6d6 e6cfa8 d5c4b2 c9d3c4 dedede d9b999 c5cdd6 ebe1c8 cdb8a4", FLATS: "e6e3dc d6d0c5 efece6 c7bfb3 b39a86 d9d9d9 a8a39b e9dfcb 94786a",
     GLASS: "7f8f98 6c7a83 8fa0a6 59666f 94a09c 737f8c", OFFICE: "cfcac0 b9b6af d8d4ca a39f98 c4b7a2 8f8f8f b5a48f",
     HOUSE: "e8e2d2 dfd3b8 f0ede4 d9c9a8 c9c2b6 e3c9a0 b98a6a d0d4cc", PUBLIC: "d2cab8 c6bda9 dcd6c8 b8a48e e0d3b4 a9745c",
     RETAIL: "c9c9c6 b4b6b6 dcdad4 a7a9ab c8bca8", SHED: "bfc3c4 a9b0b4 d3d4d1 9aa7ae b8b1a3 c7cdd2", BLANK: "bdb3a2 c8beac ada496 d0c7b6"}
@@ -201,14 +205,14 @@ def main():
     jobs, where = [], []
     for k, b in enumerate(B):
         x0, y0, x1, y1 = b["p"].bounds
-        cs = np.array(b["p"].exterior.coords)
-        t = ground(cs[:, 0], cs[:, 1])
+        q = np.array(b["p"].exterior.coords)
+        t = ground(q[:, 0], q[:, 1])
         b["low"] = float(t.min())
         b["base"] = float(np.median(t)) if not known[k] else float(gz[k])
         c0, c1 = int((x0 - prep["x0"]) / .5) - 2, int((x1 - prep["x0"]) / .5) + 3
         r0, r1 = int((prep["y1"] - y1) / .5) - 2, int((prep["y1"] - y0) / .5) + 3
         if c0 >= 0 and r0 >= 0 and c1 < nx and r1 < ny and b["p"].area > 25:
-            jobs.append((b["p"], b["base"], (r0, r1, c0, c1), (prep["x0"] + c0 * .5, prep["y1"] - r0 * .5))); where.append(k)
+            jobs.append((b["p"], b["base"], (r0, r1, c0, c1), (prep["x0"] + c0 * .5, prep["y1"] - r0 * .5))); where.append(k); b["win"] = jobs[-1][2:]
     chunks = [jobs[i:i + 60] for i in range(0, len(jobs), 60)]
     with ProcessPoolExecutor(6) as ex:
         res = [r for c in ex.map(tier_job, chunks) for r in c]
@@ -226,9 +230,13 @@ def main():
     log("heights", dict(src), "stepped", sum(len(b["tiers"]) > 1 for b in B))
 
     # ---- facade types and colours
-    measured = {}
+    measured, beat = {}, {}
+    recipes = {int(k): v for k, v in json.loads((ROOT / "scripts/city_towers.json").read_text()).items() if k != "_"}
     for m in json.loads((ROOT / "output/diagnostics/facade_auto_city4.json").read_text())["buildings"]:
         c = [w["colour"] for w in m["walls"] if w.get("colour")]
+        q = cs.rhythm(m) if m["reference_wall"] is not None else None
+        if q:
+            beat[m["fid"]] = q
         if c:
             measured[m["fid"]] = np.median(np.array(c), 0) ** (1 / 2.2)
     centre = np.hypot(cen[:, 0] - 700, cen[:, 1] + 100)
@@ -278,7 +286,7 @@ def main():
         c = pal[rng.integers(len(pal))] * rng.uniform(.88, 1.08) + rng.normal(0, .012, 3)
         if b["fid"] in measured and t != GLASS:      # measured tone, lifted because the oblique walls are often in shade
             q = measured[b["fid"]]; q = q * (rng.uniform(.62, .80) / max(q.mean(), .2))
-            c = .65 * q + .35 * c
+            c = .75 * q + .25 * c
         b["wall"] = np.clip(c, .05, .95)
     log("types", dict(count))
 
@@ -289,82 +297,179 @@ def main():
         q = np.vstack([q[shapely.contains_xy(b["p"], q[:, 0], q[:, 1])], cen[k]])
         b["roof"] = np.median(ortho(q[:, 0], q[:, 1]), 0) / 255
         if b["type"] == OLD:
-            b["roof"] = .4 * b["roof"] + .6 * np.array([.56, .29, .20])
+            b["roof"] = .5 * b["roof"] + .5 * np.array([.50, .31, .25])
 
-    # ---- prisms -> quads (walls), n-gons (roofs)
-    tree = shapely.STRtree([b["p"] for b in B])
-    top = np.array([min(t[1] for t in b["tiers"]) for b in B])
-    WV, WUV, WC, P1, P2, P3, WB, RB = [], [], [], [], [], [], [], []
-    RV, RN, RC, RK, HOLES = [], [], [], [], []
-    seed = rng.random(len(B))
-    probe, owner = [], []
+    # ---- roofs: does it slope? DSM says so in the centre, use and tile colour elsewhere
+    sloped, cand = 0, []
+    for b in B:
+        b["wings"] = []
+        if b["h"] > 32 or b["p"].area < 35 or b["type"] in (SHED, RETAIL, GLASS):
+            continue
+        q = b["roof"]; red = q[0] > q[2] + .055 and q[0] > q[1] + .015
+        if "win" in b and b["p"].area > 60:
+            (r0, r1, c0, c1), (dx0, dy1) = b["win"]
+            m = cs.slope_share(np.array(dsm[r0:r1, c0:c1]), dx0, dy1, b["p"], b["base"])
+            if not m or m[0] < (.38 if red or b["type"] == OLD else .5) or not 1.2 < m[2] - m[1] < 11:
+                continue
+            eave, rise = m[1] - .4, m[2] - m[1] + .5
+        else:
+            if not (b["type"] in (HOUSE, OLD) or red or (b["type"] == TENEMENT and rng.random() < .45)) or b["type"] == BLANK and not red:
+                continue
+            if b["type"] == HOUSE and not red and rng.random() < .25:
+                continue                                                  # flat-roofed cubes of the 1970s
+            rise = min(b["deep"] * rng.uniform(.26, .40), 5.5); eave = max(t[1] for t in b["tiers"]) - rise * .45
+        if eave - b["base"] > 2:
+            cand.append((b, eave, rise))
+    with ProcessPoolExecutor(6) as ex:
+        found = [w for c in ex.map(cs.wing_job, [[(b["p"], b["mrr"], b["fill"]) for b, *_ in cand[i:i + 200]] for i in range(0, len(cand), 200)]) for w in c]
+    for (b, eave, rise), w in zip(cand, found):
+        if w:
+            b["wings"], b["rise"] = w, rise; b["tiers"] = [(b["p"], eave)]; sloped += 1
+    log("sloping roofs", sloped)
+
+    # ---- window rhythm: measured where possible, otherwise borrowed from a measured neighbour of the same type
+    pool = {t: [k for k, b in enumerate(B) if b["type"] == t and b["fid"] in beat] for t in range(12)}
+    near = {t: cKDTree(cen[v]) for t, v in pool.items() if len(v) > 4}
     for k, b in enumerate(B):
-        bay, pitch, ww, wh, lit, balc = STYLE[b["type"]]
-        jit = rng.uniform(.9, 1.12, 4)
+        t = b["type"]; b["beat"] = beat.get(b["fid"])
+        if b["beat"] is None and t in near and centre[k] < 5000 and t not in (HOUSE, OLD) and rng.random() < .8:
+            j = pool[t][near[t].query(cen[k], min(6, len(pool[t])))[1][rng.integers(min(6, len(pool[t])))]]
+            q = beat[B[j]["fid"]]; b["beat"] = (q[0] * rng.uniform(.93, 1.07), q[1], q[2], q[3], q[4])
+
+    # ---- prisms -> quads (walls), n-gons (roofs), trim (parapets, cornices), boxes (plant, balconies, chimneys)
+    tree = shapely.STRtree([b["p"] for b in B])
+    WV, WUV, WC, P1, P2, P3, WB, RB = [], [], [], [], [], [], [], []
+    P4, P5, GC, CC, TV, TC, TB, EX, EB = [], [], [], [], [], [], [], [], []
+    RV, RN, RC, RK, HOLES = [], [], [], [], []
+    GLASSES = np.array([(.24, .29, .33), (.22, .29, .30), (.27, .30, .32), (.20, .24, .29), (.27, .26, .24), (.30, .38, .43)])
+    seed = rng.random(len(B)); probe, owner = [], []
+
+    def roofface(k, pts, pitched):
+        RV.extend(pts); RN.append(len(pts)); RB.append(k); RC.append(B[k]["roof"]); RK.append((pitched, seed[k], B[k]["h"]))
+
+    def trim(k, quads, colour):
+        TV.extend(quads); TC.extend([colour] * len(quads)); TB.extend([k] * len(quads))
+
+    def boxes(k, rows, colour=None):
+        for q in rows:
+            g = colour if colour is not None else (q[7],) * 3
+            EX.append((*q[:7], *g)); EB.append(k)
+
+    for k, b in enumerate(B):
+        t, h, base = b["type"], b["h"], b["base"]
+        bay, pitch, ww, wh, lit, balc = STYLE[t]; jit = rng.uniform(.9, 1.12, 4)
         bay, ww, wh = bay * jit[0], min(ww * jit[1], .95), min(wh * jit[2], .9)
-        base = b["base"]
+        wall, glass, corner = b["wall"], np.array((.20, .23, .26)), None
+        edge, crown, mech, panels, metal = 0., 0., 0., 0., .25
+        if b["beat"] and t not in (GLASS, SHED, BLANK):
+            bay, pitch, ww, wh, balc = b["beat"][0], b["beat"][1], b["beat"][2], b["beat"][3], max(balc * .6, min(b["beat"][4] * 2.5, .6))
+        rec = recipes.get(b["fid"])
+        if t == GLASS and not rec:                                       # a plausible office tower: one of four families
+            g = GLASSES[rng.integers(len(GLASSES))] * rng.uniform(.85, 1.15); u = seed[k]
+            f = np.array([(.34, .37, .39), (.62, .64, .65), (.74, .74, .72), (.45, .42, .38)][rng.integers(4)])
+            rec = dict(pattern=["curtain", "bands", "grid", "vertical"][min(3, int(u * 4))], frame=f if u > .25 else g * 1.35, glass=g,
+                       bay=[1.5, 1.5, 2.8, 2.2][min(3, int(u * 4))], storey=3.7, crown=rng.choice([0, 3, 4.5]) if h > 30 else 0)
+        if rec:
+            q = rec["pattern"]; wall, glass = np.array(rec["frame"], float), np.array(rec["glass"], float); bay, pitch = rec["bay"], rec["storey"]
+            ww, wh = dict(curtain=(.93, .95), bands=(1.02, .72), grid=(.8, .74), punched=(.55, .55), vertical=(.58, 1.02), panels=(1.02, 1.02))[q]
+            ww, wh = rec.get("w", ww), rec.get("h", wh); balc = rec.get("balcony", 0); metal = .5 if q in ("punched", "grid") else .82
+            edge, crown, mech, panels = rec.get("corner", 0.), rec.get("crown", 0.), rec.get("mech", 0.), float(q == "panels")
+            corner = rec.get("corner_tone")
+        corner = wall if corner is None else np.array(corner)
         first = b["tiers"][0][1]
-        storeys = max(1, round((first - base) / pitch))
-        if b["type"] not in (SHED, RETAIL, BLANK) and abs((first - base) / b["floors"] - pitch) < 1 and len(b["tiers"]) == 1:
+        storeys = max(1, round((first - base) / pitch)) if t not in (SHED, RETAIL, BLANK) or first - base > 5 else 1
+        if not rec and not b["beat"] and t not in (SHED, RETAIL, BLANK) and abs((first - base) / b["floors"] - pitch) < 1 and len(b["tiers"]) == 1:
             storeys = int(b["floors"])
         pitch = (first - base) / storeys
-        gable = (b["type"] in (HOUSE, OLD) or (b["type"] == TENEMENT and b["deep"] < 14 and b["h"] < 20)) and b["fill"] > .74 and b["deep"] < 17 and len(b["tiers"]) == 1 and not b["p"].interiors
-        if gable:
-            rise = min(b["deep"] * (.30 if b["type"] == HOUSE else .36), 5.)
-            eave = first - rise * .45
-            pitch = (eave - base) / max(1, round((eave - base) / 3.0)); storeys = max(1, round((eave - base) / 3.0))
-        shops = 1. if (b["type"] in (TENEMENT, SOCREAL, GLASS, OLD) and centre[k] < 3200) or "handlowo" in b["use"] else 0.
-        for n, (p, z1) in enumerate(b["tiers"]):
+        if t == FLATS and len(b["tiers"]) == 1 and not b["wings"] and 11 < h < 40 and b["deep"] > 11 and seed[k] < .55 and not b["p"].interiors:
+            q = cs.offset(cs.ring(b["p"]), -2.0)                          # recessed top storey of newer flats
+            if q is not None and Polygon(q).is_valid and Polygon(q).area > .4 * b["p"].area:
+                b["tiers"] = [(b["p"], first - pitch), (Polygon(q), first)]; first -= pitch; storeys -= 1
+        shops = 1. if (t in (TENEMENT, SOCREAL, GLASS, OLD) and centre[k] < 3200) or "handlowo" in b["use"] else 0.
+        close = centre[k] < 3000
+        lean = [(q, z) for q, z in b["tiers"]]
+        carve = (bool(rec) and (h > 24 or centre[k] < 1800) or (t == OFFICE and h > 24)) and centre[k] < 4200      # members as geometry, glass behind
+        depth = .16 if ww > .9 else .30 if metal > .6 else .38
+        for n, (p, z1) in enumerate(lean):
             z0 = b["low"] - .6 if n == 0 else first - .2
             if n:   # stand on the highest lower tier that contains this one
-                below = [t[1] for t in b["tiers"][:n] if t[1] < z1 and t[0].contains(p.representative_point())]
+                below = [q[1] for q in lean[:n] if q[1] < z1 and q[0].contains(p.representative_point())]
                 z0 = max(below + [first]) - .2
-            if gable:
-                z1 = eave
-            for hole, ring in enumerate([p.exterior] + (list(p.interiors) if n == 0 else [])):
-                c = np.array(ring.simplify(.25).coords)
-                s = np.sum(c[:-1, 0] * c[1:, 1] - c[1:, 0] * c[:-1, 1])
-                if (s < 0) != (hole > 0):
+            topmost = n == max(range(len(lean)), key=lambda i: lean[i][1])
+            for hole, rg_ in enumerate([p.exterior] + (list(p.interiors) if n == 0 else [])):
+                c = np.array(rg_.simplify(.25).coords)
+                sgn = np.sum(c[:-1, 0] * c[1:, 1] - c[1:, 0] * c[:-1, 1])
+                if (sgn < 0) != (hole > 0):
                     c = c[::-1]                     # outer rings counter-clockwise, holes clockwise -> normals point out
                 d = np.diff(c, axis=0); L = np.hypot(d[:, 0], d[:, 1])
+                run = 0.                            # short facets of a curved wall share one running bay count
+                curved = np.median(L) < 6 and len(L) > 14
                 for (ax, ay), (bx, by), l, dd in zip(c[:-1], c[1:], L, d):
                     if l < .05:
                         continue
-                    bays = max(1, round(l / bay)) if l > 1.6 else 0
-                    WV.append(((ax, ay, z0), (bx, by, z0), (bx, by, z1), (ax, ay, z1)))
+                    bays = l / bay if curved else max(1, round(l / bay)) if l > 1.6 else 0
+                    u0 = run if curved else 0.
+                    run = u0 + bays if curved else 0.
                     v0, v1 = (z0 - base) / pitch, (z1 - base) / pitch
                     v1 = round(v1) if n == 0 else v1
-                    WUV.append(((0, v0), (bays, v0), (bays, v1), (0, v1)))
-                    WC.append(b["wall"]); WB.append(k)
-                    P1.append((ww if bays else 0, wh, b["type"])); P2.append((lit * jit[3], seed[k], v1))
-                    P3.append((balc if rng.random() < .75 else 0, shops, l / max(bays, 1)))
-                    if n == 0 and b["type"] in (TENEMENT, SOCREAL, OLD, FLATS):
+                    WV.append(((ax, ay, z0), (bx, by, z0), (bx, by, z1), (ax, ay, z1)))
+                    WUV.append(((u0, v0), (u0 + bays, v0), (u0 + bays, v1), (u0, v1)))
+                    WC.append(wall); WB.append(k); GC.append(glass); CC.append(corner)
+                    bm = l / max(bays, 1e-3) if bays else 1.
+                    share = balc if rng.random() < .75 else 0.
+                    if close and share > 0 and t in (FLATS, SLAB) and not curved and l > 7 and bays > 1 and v0 < 1 and not hole and len(EX) < 420000:
+                        cols = [i for i in range(int(bays)) if rng.random() < share] if t == FLATS else list(range(int(rng.integers(3)), int(bays), 3))
+                        rows = cs.balconies(np.array((ax, ay)), np.array((bx, by)), base, pitch, int(v1), bm, cols, 1.35 if t == FLATS else 1.1)
+                        tone = [np.clip(wall * 1.12, 0, .92), wall * .72, np.array((.50, .54, .56))][int(seed[k] * 3)]
+                        boxes(k, rows, tone); share = 0.
+                    if carve and bays and not panels and len(EX) < 800000:
+                        rows = []
+                        cs.relief(np.array((ax, ay)), np.array((bx, by)), max(z0, base), z1, base, pitch, bm, u0, bays, ww, wh, depth, rows); boxes(k, rows, wall)
+                        P1.append((1.2, 1.2, t))
+                    else:
+                        P1.append((ww if bays else 0, wh, t))
+                    P2.append((lit * jit[3], seed[k], v1)); P3.append((share, shops, bm))
+                    P4.append((edge, crown if topmost and n == len(lean) - 1 or topmost else 0., u0 + bays if not curved else 1e4)); P5.append((metal, panels, mech))
+                    if n == 0 and t in (TENEMENT, SOCREAL, OLD, FLATS):
                         nrm = np.array([dd[1], -dd[0]]) / l
                         probe.append(((ax + bx) / 2 + nrm[0] * .6, (ay + by) / 2 + nrm[1] * .6)); owner.append((k, len(WV) - 1))
-            if gable:
-                r = b["mrr"]
-                if np.sum(r[:, 0] * np.roll(r[:, 1], -1) - np.roll(r[:, 0], -1) * r[:, 1]) < 0:
-                    r = r[::-1]
-                if np.hypot(*(r[1] - r[0])) < np.hypot(*(r[2] - r[1])):
-                    r = np.roll(r, -1, 0)
-                m0, m1 = (r[0] + r[3]) / 2, (r[1] + r[2]) / 2
-                ax = (m1 - m0) / np.hypot(*(m1 - m0)); o = .35
-                side = (r[0] - r[3]) / np.hypot(*(r[0] - r[3])) * o
-                q = [r[0] + side, r[1] + side, r[2] - side, r[3] - side]
-                hip = b["deep"] * .42 if seed[k] < .4 and b["long"] > b["deep"] * 1.15 else 0
-                z = eave - .1; zt = eave + rise
-                P = [(*q[0], z), (*q[1], z), (*q[2], z), (*q[3], z), (*(m0 + ax * hip), zt), (*(m1 - ax * hip), zt)]
-                for f in ((0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)):
-                    RV += [P[i] for i in f]; RN.append(len(f)); RB.append(k); RC.append(b["roof"]); RK.append((1, seed[k], b["h"]))
+            c = cs.ring(p)
+            if t in (TENEMENT, SOCREAL, OLD) and n == 0 and h > 8:         # cornice under the roof, thin course above the shops
+                for zz, out, tall in ((z1 - .75, .5, .55), (base + pitch * 1.02, .16, .22)):
+                    o = cs.offset(c, out)
+                    if o is not None:
+                        trim(k, np.concatenate([cs.band(c, zz - tall * .5, o, zz), cs.band(o, zz, o, zz + tall), cs.band(o, zz + tall, c, zz + tall)]), np.clip(wall * 1.10, 0, .93))
+            if b["wings"]:
+                hip = .5 if seed[k] < .35 else 0.
+                for w in b["wings"]:
+                    deep = np.hypot(*(w[2] - w[1])); top_ = b["rise"] * min(1, deep / max(b["deep"] if b["fill"] > .84 else max(np.hypot(*(q[2] - q[1])) for q in b["wings"]), 1))
+                    for f in cs.gable(w, z1, top_, hip if np.hypot(*(w[1] - w[0])) > deep * 1.2 else 0):
+                        roofface(k, f, 1)
+                    m0, m1 = (w[0] + w[3]) / 2, (w[1] + w[2]) / 2; yaw = math.atan2(*(m1 - m0)[::-1]); lng = np.hypot(*(m1 - m0))
+                    if not hip:                                              # gable ends
+                        for a_, b_, m_ in ((w[1], w[2], m1), (w[3], w[0], m0)):
+                            trim(k, np.array([[(*a_, z1 - .3), (*b_, z1 - .3), (*m_, z1 + top_ - .1), (*m_, z1 + top_ - .1)]]), wall)
+                    if centre[k] < 5000:
+                        for i in range(max(1, int(lng / 13))):
+                            f = rng.uniform(.12, .88); q = m0 + (m1 - m0) * f + np.array([-math.sin(yaw), math.cos(yaw)]) * rng.uniform(-.22, .22) * deep
+                            boxes(k, [(*q, z1 + top_ * .55, .7, rng.uniform(.7, 1.8), top_ * .45 + .9, yaw)], (.45, .33, .28) if rng.random() < .5 else (.58, .56, .52))
+                p = Polygon(c); par = .1
             else:
-                par = min(.9, .06 * b["h"]) if b["type"] != BLANK else 0
-                q = shapely.geometry.polygon.orient(Polygon(p.exterior.simplify(.25), [i.simplify(.25) for i in p.interiors] if n == 0 else []))
-                if q.interiors:
-                    HOLES.append(dict(rings=[np.array(i.coords)[:-1].round(3).tolist() for i in [q.exterior, *q.interiors]], z=z1 - par, c=b["roof"].tolist(), b=k, k=(0, float(seed[k]), b["h"])))
-                else:
-                    c = np.array(q.exterior.coords)[:-1]
-                    if len(c) > 2:
-                        RV += [(x, y, z1 - par) for x, y in c]; RN.append(len(c)); RB.append(k); RC.append(b["roof"]); RK.append((0, seed[k], b["h"]))
+                par = 0. if t == BLANK or h < 5 else 1.1 if h > 35 else .55
+                if par and t != SHED:
+                    i = cs.offset(c, -.45 if h < 35 else -.7)
+                    if i is not None:
+                        coping = np.clip(wall * .55 + .30, 0, .85) if not rec else np.clip(wall * .8 + .1, 0, .85)
+                        trim(k, np.concatenate([cs.band(c, z1, i, z1), cs.band(i, z1, i, z1 - par)]), coping)
+                if h > 7 and p.area > 90 and centre[k] < 7000 and (n == len(lean) - 1 or p.area > 700):
+                    kind = "hall" if t in (SHED, RETAIL) else "home" if t in (TENEMENT, SOCREAL, SLAB, FLATS, OLD) else "office"
+                    boxes(k, cs.plant(p.difference(shapely.unary_union([q for q, _ in lean[n + 1:]])) if n < len(lean) - 1 else p, z1 - par, kind, h, rng, h > 50))
+            q = shapely.geometry.polygon.orient(Polygon(p.exterior.simplify(.25), [i.simplify(.25) for i in p.interiors] if n == 0 else []))
+            if q.interiors:
+                HOLES.append(dict(rings=[np.array(i.coords)[:-1].round(3).tolist() for i in [q.exterior, *q.interiors]], z=z1 - par, c=b["roof"].tolist(), b=k, k=(0, float(seed[k]), h)))
+            else:
+                roofface(k, [(x, y, z1 - par) for x, y in np.array(q.exterior.coords)[:-1]], 0)
+    log("trim quads", len(TV), "boxes", len(EX))
     # party walls: the part of a wall that touches a neighbour is blind above it
     hit = tree.query(shapely.points(np.array(probe)), predicate="within")
     blind = 0
@@ -375,7 +480,8 @@ def main():
             P1[w, 0] = 0; blind += 1
     log("walls", len(WV), "blind", blind, "roofs", len(RN), "with holes", len(HOLES))
     np.savez(OUT / "buildings.npz", wv=np.array(WV, np.float32), uv=np.array(WUV, np.float32), wc=np.array(WC, np.float32), p1=P1,
-             p2=np.array(P2, np.float32), p3=np.array(P3, np.float32), rv=np.array(RV, np.float32), rn=np.array(RN, np.int32),
+             p2=np.array(P2, np.float32), p3=np.array(P3, np.float32), p4=np.array(P4, np.float32), p5=np.array(P5, np.float32), gc=np.array(GC, np.float32), cc=np.array(CC, np.float32),
+             tv=np.array(TV, np.float32), tc=np.array(TC, np.float32), tb=np.array(TB, np.int32), ex=np.array(EX, np.float32), eb=np.array(EB, np.int32), rv=np.array(RV, np.float32), rn=np.array(RN, np.int32),
              rc=np.array(RC, np.float32), rk=np.array(RK, np.float32),
              wb=np.array(WB, np.int32), rb=np.array(RB, np.int32), fid=np.array([b["fid"] for b in B]), centre=cen,
              height=np.array([b["h"] for b in B]), palace=np.array(["Pałac Kultury" in b["name"] for b in B]))

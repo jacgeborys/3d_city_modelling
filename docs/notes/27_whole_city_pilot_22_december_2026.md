@@ -22,3 +22,13 @@ Idea (from bikenyc.netlify.app): do not measure facades, generate believable one
 
 ## Next
 1. User picks the look and views. 2. Fix the points above, add Zlota 44, Rondo 1 and Spire. 3. Short low-resolution camera test after approval.
+
+## v2: shapes and window formulas (same day)
+User feedback on v1: tall buildings unconvincing, city boxy from above. Asked for rough window formulas and roof shapes.
+- **Tower recipe** = pattern + frame and glass colour + bay + storey + window share + corner + crown. 44 towers read by eye from S/E obliques (scripts/city_towers.json); other offices get one of four families.
+- **3D members** (`cs.relief`): solid share of the recipe becomes real piers, mullions and spandrels in front of a glass wall. Used for recipe towers and tall offices within about 4 km.
+- **Window rhythm** (`cs.rhythm`): bay, storey, window size from the measured class grids; unmeasured buildings borrow from the six nearest of the same type.
+- **Roofs**: sloping if the 2025 DSM says so; elsewhere by use and tile colour. Footprint split into rectangles, one gable or hip roof each. Chimneys inferred.
+- **Flat roofs**: parapet ring, lift houses, plant. Recessed top storey on some newer flats. Balconies as boxes within 3 km.
+- Limits: towers keep prism shapes (Zlota 44's sail curve, Spire's waist and slanted tops are missing). Recipes read by eye, often from shaded photos.
+- Detailed trees must stay instances (`scatter`): as plain mesh they were ~76 M triangles, used all RAM and quadrupled render time. v2 stills take 9-18 s at 1080p, 48 samples.
