@@ -51,3 +51,10 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - Royal Castle: plan, ridges, dormers, chimneys traced from the 5 cm orthophoto, heights and helmet profile from the DSM. Window rows, mouldings, clock faces, gate and river front composed freely. Waiting for obliques.
 - Memory: far trees were ~40 % of all geometry, now instanced. Free RAM while rendering 2.1 -> 4.6 GB.
 - Fixed: horizon line (sky pixels touching the far ground edge missed the haze), blue-grey blocks now take their hue from the palette of their type.
+
+## Flyover v1 (user approved a flyover test, traffic and quiet weather effects, 22 Dec 2026)
+- 20 s, 24 fps, 1280x720, about 2.3 km from the Vistula past the Royal Castle to the Palace of Culture, late afternoon to dusk.
+- Traffic: 15k moving vehicles in 6.6 x 6.6 km, following distance, red lights, turns. One-way carriageways inferred from parallel twins. Volumes, signal timing and routes are invented; roads are measured.
+- Weather: height-dependent haze that warms towards the sun, slow cloud shade, two cloud layers, gusts on the river, worn asphalt that catches light, windows switching on one by one, slight camera sway, motion blur, light grain.
+- Speed: samples dominate (0.5 s each). 16 samples match 32 (mean difference 0.3 of 255). Plain far vehicles and no far parked cars: 20 -> 7 s a frame.
+- Horizon line: a band around the far ground edge takes the sky just above it.

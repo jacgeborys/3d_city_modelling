@@ -211,7 +211,7 @@ def facade():
     base = mix(pane, body, pic)
     # lit windows
     share = lit * .62 * ramp(rfl * rfl, 0., 1., .25, 2.3); share = share + glassy * (rfl > .86) * .25 + ground * .5
-    on = pane * (1 - pale) * (r2 < share) * clamp01(night() * 1.4)
+    on = pane * (1 - pale) * (r2 < share) * clamp01(night() * 9 - r1 * 7)
     office = ((kind > 4.5) * (kind < 6.5) + (kind > 7.5) * (kind < 9.5)) > .5
     warm = mix(r1, (1., .46, .16), (1., .68, .36)); cool = mix(r1, (1., .62, .32), (1., .84, .66))
     glow = scale(mix(office, warm, cool), on * ramp(r1 * r1, 0., 1., .35, 2.2) * (1 - .74 * glassy) * ramp(fv, 0., 1., .55, 1.15) * (1 + 1.6 * ground))

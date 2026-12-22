@@ -11,6 +11,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `city_tower_points.py` crops raw 2025 LiDAR around the skyline towers (~25 s). `city_lofts.py` fits their real shapes (~10 s, check output/diagnostics/city_lofts.png); run both before city_data.
 - `city_landmark_roofs.py` measured rooftop equipment as boxes (~3 s). `city_landmarks.py` (Blender, ~25 s) builds the ten hand-composed towers and their previews; `--only name --turn deg --look dusk` for one.
 - `city_landmarks_b.py` second batch and the Royal Castle, executed by city_landmarks.py (never run alone).
+- `city_traffic.py` py -3.8: simulated cars, vans, buses, trams on BDOT10k carriageways (traffic.npz) and the aerial photo with painted cars removed and lanes drawn (core_clean.jpg, oldtown_clean.jpg).
+- `city_flyover.py` Blender, on a saved city scene: camera path, moving traffic, light from afternoon to dusk, haze, cloud shade, river wind. imports -> city_build. `city_flyover.sh NAME` renders in blocks and encodes the mp4.
 - `city_shots.sh` renders stills of a saved city, one process per shot; `ram_guard.py` kills a command under 1.5 GB free RAM.
 - `city_towers.json` window recipe per tower (BDOT fid): pattern, colours, bay, storey, window share, corners, crown.
 - `city_build.py` Blender: city scene, procedural facade shader, day/dusk/night looks, EEVEE stills.
