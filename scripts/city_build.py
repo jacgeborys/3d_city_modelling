@@ -160,6 +160,9 @@ def lampglow(x, y):
 SODIUM = (1., .60, .28)
 
 
+def shade(dist): return 1.                       # city_real.py swaps in contact shade
+
+
 def facade():
     m, put = material("City | facade")
     uv = N(N.node("ShaderNodeUVMap", uv_map="bays").outputs[0]); u, v, _ = split(uv)
@@ -194,6 +197,9 @@ def facade():
     tone = ramp(noise, .3, .7, .86, 1.08) * ramp(v, 0., 2.6, .62, 1.)           # weathering, contact shade near the street
     tone = tone * (1 - .22 * (fv < .045) * has * (1 - glassy)) * (1 + .12 * (v > floors - .16) * (1 - glassy))
     tone = tone * (1 - .16 * shed * ((u * 6).fract() < .12))
+    # most Warsaw plaster is off-white or cream (checked against drone photos); strongly coloured walls keep their colour
+    lr, lg, lb = split(wall); fresh, _ = rand(seed * 131, 3., 9.); wall = mix((fresh > .35) * (1 - glassy) * ramp(lr - lb, .10, .24, .62, 0.), wall, mix(fresh > .7, (.70, .66, .57), (.78, .775, .76)))
+    streak = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x * .9, y * .9, z * .07), "Scale": 1., "Detail": 4., "Roughness": .6}).outputs[0]); tone = tone * ramp(streak, .32, .68, .86, 1.06) * shade(7.)
     body = scale(wall, tone)
     r3, _ = rand(seed * 77, 5., 1.)
     accent = mix(r3 > .5, scale(wall, .62), (.80, .79, .76))
@@ -206,8 +212,10 @@ def facade():
     # shade under the lintel gives the windows depth without geometry
     lintel = ramp(fv - .54, wh * .5 - .16, wh * .5, 1., .45)
     curtain = (r1 > .62) * (1 - glassy) * (1 - ground) * .5
+    glass = N(N.node("ShaderNodeVectorMath", [glass, mix(glassy, (1., 1., 1.), (.58, .66, .80))], operation="MULTIPLY").outputs[0])
     pic = mix(curtain, mix(pale, scale(glass, ramp(r1, 0., 1., .95, 1.05)), wall), (.42, .39, .34))
-    pic = scale(pic, lintel * ramp(r2, 0., 1., .7, 1.3))
+    pic = scale(pic, lintel * mix_f(glassy, ramp(r2, 0., 1., .7, 1.3), ramp(r2, 0., 1., .94, 1.06)))
+    pic = mix((1 - glassy) * (1 - ground) * ramp(r2, 0., 1., .10, .42), pic, (.17, .19, .215))      # net curtains and sky in ordinary windows: never plain black
     base = mix(pane, body, pic)
     # lit windows
     share = lit * .62 * ramp(rfl * rfl, 0., 1., .25, 2.3); share = share + glassy * (rfl > .86) * .25 + ground * .5
@@ -219,7 +227,7 @@ def facade():
     lamp = scale(mix(1., base, SODIUM, "MULTIPLY"), clamp01(street) * .30)
     # every pane of a glass tower leans a little, so reflections break up
     geo = N.node("ShaderNodeNewGeometry")
-    lean = scale(N(N.node("ShaderNodeVectorMath", [rc, (.5, .5, .5)], operation="SUBTRACT").outputs[0]), pane * .035)
+    lean = scale(N(N.node("ShaderNodeVectorMath", [rc, (.5, .5, .5)], operation="SUBTRACT").outputs[0]), pane * mix_f(glassy, .035, .010))
     nrm = N(N.node("ShaderNodeVectorMath", [addc(N(geo.outputs["Normal"]), lean)], operation="NORMALIZE").outputs[0])
     return put(Base_Color=base, Roughness=mix_f(pane, .85, .10), Metallic=pane * shine * (1 - pale * .6), Normal=nrm,
                Emission_Color=addc(glow, lamp), Emission_Strength=1.)
