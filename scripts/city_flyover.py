@@ -13,6 +13,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import city_build as C
 from city_build import N, addc, attr, clamp01, material, mix, night, ramp, rich, scale, simple, split, vec
+from city_palace_light import relight
 
 ROOT, D, FPS, LAST = C.ROOT, C.D, 24, 480
 C.CX, C.CY, C.H = bpy.context.scene["city"]
@@ -255,7 +256,7 @@ def main():
     for i in bpy.data.images:
         if i.name.startswith("core.jpg"): i.filepath = str(D / "core_clean.jpg"); i.reload()
     aerial_image = C.image; C.image = lambda n, colour=True: aerial_image("core_clean.jpg" if n == "core.jpg" else n, colour)
-    swap("City | ground", ground()); swap("City | water", river()); swap("City | concrete", deck()); swap("City | facade", C.facade()); F = vehicles(); w, sun = world(); comp = compositor()
+    swap("City | ground", ground()); swap("City | water", river()); swap("City | concrete", deck()); swap("City | facade", C.facade()); relight(bpy.data.objects["Warsaw | Palace of Culture v2"]); F = vehicles(); w, sun = world(); comp = compositor()
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; r = sc.render; r.engine = "BLENDER_EEVEE"; wd = int(opt("--size", 1280)); r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = wd, wd * 9 // 16, 100, FPS
     e = sc.eevee; e.taa_render_samples = int(opt("--samples", 16)); e.use_raytracing = True; e.ray_tracing_options.resolution_scale = "2"; e.shadow_pool_size = "512"; e.shadow_resolution_scale = .6; e.use_shadows = True
     r.use_motion_blur = "--sharp" not in C.argv; r.motion_blur_shutter = .4; e.motion_blur_steps = 1; r.image_settings.file_format = "PNG"; a, b = map(int, opt("--frames", f"1:{LAST}").split(":")); print("FLY ready", round(time.time() - t0), flush=True)

@@ -58,3 +58,4 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - Weather: height-dependent haze that warms towards the sun, slow cloud shade, two cloud layers, gusts on the river, worn asphalt that catches light, windows switching on one by one, slight camera sway, motion blur, light grain.
 - Speed: samples dominate (0.5 s each). 16 samples match 32 (mean difference 0.3 of 255). Plain far vehicles and no far parked cars: 20 -> 7 s a frame.
 - Horizon line: a band around the far ground edge takes the sky just above it.
+- Palace relit (user: too uniform, stands out). The old glow repeated every 45 m of height and covered the windows too. Now rays find the ledge under each face, lamps stand there, recesses stay dark, flat roofs are unlit, offices are lit at random, stone has soot and streaks. flyover_v1 was stopped at frame 40, flyover_v2 replaces it.
