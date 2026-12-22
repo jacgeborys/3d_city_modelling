@@ -47,7 +47,7 @@ PALETTE = {  # linear-ish sRGB wall colours, picked at random where nothing was 
 PALETTE = {k: np.array([[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] for h in v.split()]) for k, v in PALETTE.items()}
 
 
-LANDMARKS = {64451, 155435, 147421, 27164, 91041, 61848, 155928, 32407, 127865, 141019, 120813}
+LANDMARKS = {121719, 105789, 48713, 145958, 15387, 122547, 151809, 146817, 95400, 68509, 151099, 150677, 28391, 151851, 64451, 155435, 147421, 27164, 91041, 61848, 155928, 32407, 127865, 141019, 120813}
 
 
 def log(*a):
@@ -293,7 +293,7 @@ def main():
         if t in (SLAB, FLATS, SOCREAL, TENEMENT, OFFICE, PUBLIC):
             c = c * rng.uniform(.80, .95)
         if c[2] > c[0] and t != GLASS:                                   # shaded photos turn plaster blue: pull it back to a slightly warm grey
-            c = .25 * c + .75 * c.mean() * np.array((1.03, 1.0, .95))
+            q = PALETTE[t][rng.integers(len(PALETTE[t]))]; c = .15 * c + .85 * c.mean() * q / q.mean()      # tone measured, hue from the palette of its building type
         b["wall"] = np.clip(c, .05, .88)
     log("types", dict(count))
 
@@ -410,7 +410,7 @@ def main():
             ww, wh = rec.get("w", ww), rec.get("h", wh); balc = rec.get("balcony", 0); metal = .5 if q in ("punched", "grid") else .82
             edge, crown, mech, panels = rec.get("corner", 0.), rec.get("crown", 0.), rec.get("mech", 0.), float(q == "panels")
             corner = rec.get("corner_tone")
-        corner = wall if corner is None else np.array(corner)
+        corner = wall if corner is None else np.array(corner); lit *= .35 if b["fid"] in LANDMARKS else 1.
         first = b["tiers"][0][1]
         storeys = max(1, round((first - base) / pitch)) if t not in (SHED, RETAIL, BLANK) or first - base > 5 else 1
         if not rec and not b["beat"] and t not in (SHED, RETAIL, BLANK) and abs((first - base) / b["floors"] - pitch) < 1 and len(b["tiers"]) == 1:

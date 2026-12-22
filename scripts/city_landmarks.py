@@ -21,7 +21,10 @@ MATS = {}
 FIN = {"alu": ((.40, .44, .46), .34, .6), "white": ((.74, .75, .73), .5, .05), "graph": ((.045, .052, .058), .42, .4), "steel": ((.17, .20, .22), .36, .6),
        "joint": ((.012, .016, .02), .6, .1), "slab": ((.20, .21, .20), .7, 0), "deck": ((.27, .27, .26), .85, 0), "darkdeck": ((.10, .105, .11), .85, 0), "plant": ((.46, .47, .47), .6, .2),
        "seafoam": ((.36, .47, .43), .5, .1), "sage": ((.30, .34, .30), .55, .05), "bronze": ((.115, .105, .095), .45, .35), "red": ((.55, .05, .03), .5, 0), "verdigris": ((.10, .40, .33), .5, .1),
-       "terrace": ((.42, .25, .17), .8, 0), "ice": ((.52, .63, .72), .25, .3), "sign": ((.9, .92, .94), .4, 0), "green": ((.07, .16, .05), .9, 0)}
+       "terrace": ((.42, .25, .17), .8, 0), "ice": ((.52, .63, .72), .25, .3), "sign": ((.9, .92, .94), .4, 0), "green": ((.07, .16, .05), .9, 0),
+       "stone": ((.44, .42, .39), .6, .05), "granite": ((.34, .25, .22), .55, .05), "pale": ((.55, .60, .65), .5, .1), "aquatile": ((.36, .52, .54), .35, .2), "navy": ((.03, .09, .30), .4, 0),
+       "plaster": ((.47, .20, .115), .85, 0), "cream": ((.55, .47, .36), .75, 0), "tile": ((.33, .115, .06), .8, 0), "copper": ((.27, .45, .38), .55, .1), "gold": ((.85, .55, .12), .25, .9), "pane": ((.035, .04, .05), .12, .5)}
+FLOOD = {"plaster": .55, "cream": .5, "copper": .16}                       # historic fronts are floodlit after dark
 GLASS = {"teal": (.42, .66, .66), "forest": (.27, .42, .34), "blue": (.34, .54, .74), "steel": (.36, .50, .64), "smoke": (.36, .44, .49), "jade": (.34, .56, .50), "umber": (.33, .35, .32), "aqua": (.42, .66, .68)}
 
 
@@ -52,6 +55,7 @@ def mat(key):
         x = t.nodes.new("ShaderNodeMixShader"); L(r.outputs[0], x.inputs[0]); L(g.outputs[0], x.inputs[1]); L(p.outputs[0], x.inputs[2]); L(x.outputs[0], t.nodes["Material Output"].inputs[0])
     else:
         c, r, me = FIN[key]; L(tint(c), p.inputs["Base Color"]); p.inputs["Roughness"].default_value = r; p.inputs["Metallic"].default_value = me
+        if key in FLOOD: L(tint([a * b for a, b in zip(c, (1., .74, .46))]), p.inputs["Emission Color"]); L(mul(night(t), FLOOD[key]), p.inputs["Emission Strength"])
         if key == "sign": L(tone.outputs["Color"], p.inputs["Emission Color"]); L(mul(night(t), 4.), p.inputs["Emission Strength"])
     MATS[key] = m; return m
 
@@ -77,7 +81,7 @@ class Bent(Wall):
 
 class Tower:
     def __init__(s, name, seed):
-        s.name, s.rng, s.V, s.I, s.T, s.keys, s.n = name, np.random.default_rng(seed), [], [], [], [], 0; s.signs = []
+        s.name, s.rng, s.V, s.I, s.T, s.keys, s.n = name, np.random.default_rng(seed), [], [], [], [], 0; s.signs = []; s.lite = False      # lite: second-rank buildings, no slabs or lamps behind the glass
 
     def add(s, key, a, b, c, d, tone=None):
         a, b, c, d = [np.atleast_2d(np.asarray(v, float)) for v in (a, b, c, d)]; n = max(len(v) for v in (a, b, c, d)); Q = np.stack([np.broadcast_to(v, (n, 3)) for v in (a, b, c, d)], 1)
@@ -124,8 +128,8 @@ class Tower:
         g = (i + group) // max(3, round(6 / bay)); room = r.random((g.max() + 1, m)); hue = r.random((g.max() + 1, m)); on = (room[g, j] < lit * (.35 + 1.3 * r.random(m)[j])); warm = hue[g, j][:, None]
         dayc = np.array([[.075, .085, .085]]) * (.45 + 1.5 * r.random((g.max() + 1, m))[g, j])[:, None] * r.uniform(.8, 1.2, (k, 1)); nightc = np.array([[1., .66, .36]]) * (1 - warm) + np.array([[1., .86, .68]]) * warm
         s.pane("room", w, x0, x1, b, b, t0, t1, -back, tone=np.c_[np.where(on[:, None], dayc * .5 + nightc * .16, dayc), on * r.uniform(.35, 1., k)])
-        s.add("slab", w.at(x0, b + .02, .0), w.at(x1, b + .02, .0), w.at(x1, b + .02, -back), w.at(x0, b + .02, -back)); s.add("slab", w.at(x0, t0 - .3, -back), w.at(x1, t1 - .3, -back), w.at(x1, t1 - .3, .0), w.at(x0, t0 - .3, .0))
-        q = r.random(k) < .10; s.pane("lamp", w, x0[q] + .15, x1[q] - .15, *[v[q] - .42 for v in (t0, t1)], *[v[q] - .34 for v in (t0, t1)], -.35)
+        if not s.lite: s.add("slab", w.at(x0, b + .02, .0), w.at(x1, b + .02, .0), w.at(x1, b + .02, -back), w.at(x0, b + .02, -back)); s.add("slab", w.at(x0, t0 - .3, -back), w.at(x1, t1 - .3, -back), w.at(x1, t1 - .3, .0), w.at(x0, t0 - .3, .0))
+        q = r.random(k) < (0 if s.lite else .10); s.pane("lamp", w, x0[q] + .15, x1[q] - .15, *[v[q] - .42 for v in (t0, t1)], *[v[q] - .34 for v in (t0, t1)], -.35)
         if sill: s.pane(span, w, x0, x1, b, b, np.minimum(b + sill, t0), np.minimum(b + sill, t1), .03)
         q = (hue[g, j] < blind * 1.6) & (r.random(k) < .8); drop = r.choice([.25, .4, .6, .95], hue.shape)[g, j] * (st - sill); c = r.uniform(.16, .36, (k, 1)) * np.array([[1, .98, .92]]); s.pane("room", w, x0[q] + .05, x1[q] - .05, *[np.maximum(v[q] - drop[q], b[q] + sill) for v in (t0, t1)], t0[q] - .05, t1[q] - .05, -.12, tone=np.c_[c, r.uniform(0, .05, k)][q])
         f = np.zeros(k, bool) if panel is None else panel(i, j); tn = np.clip(1 + r.normal(0, vary, (k, 1)) + .10 * r.normal(0, 1, m)[j][:, None] * (vary > .05), .6, 1.5) * np.ones((1, 4)); a = r.normal(0, .012, k)
@@ -376,8 +380,10 @@ def spire():
     w = Wall(Ea, waist); s.sign("SAMSUNG", w, 10, 157.6, 2.8, 1.); return s
 
 
-ALL = dict(varso=varso, unit=unit, zlota=zlota, inter=inter, marriott=marriott, lim=lim, atlas=atlas, skyliner=skyliner, skylight=skylight, spire=spire)
-VIEW = dict(varso=20, unit=-15, zlota=62, inter=60, marriott=20, lim=20, atlas=-65, skyliner=-60, skylight=-25, spire=30)       # camera bearing, degrees east of south
+exec(compile((ROOT / "scripts/city_landmarks_b.py").read_text(encoding="utf8"), "city_landmarks_b.py", "exec"))      # second batch and the Royal Castle
+
+ALL = dict(varso=varso, unit=unit, zlota=zlota, inter=inter, marriott=marriott, lim=lim, atlas=atlas, skyliner=skyliner, skylight=skylight, spire=spire, novotel=novotel, spire_n=spire_n, spire_e=spire_e, mennica=mennica, hilton=hilton, towarowa=towarowa, wtt=wtt, bridge=bridge, castle=castle)
+VIEW = dict(varso=20, unit=-15, zlota=62, inter=60, marriott=20, lim=20, atlas=-65, skyliner=-60, skylight=-25, spire=30, novotel=60, spire_n=25, spire_e=-50, mennica=-35, hilton=-60, towarowa=-50, wtt=40, bridge=40, castle=-55)       # camera bearing, degrees east of south
 
 
 def main():
@@ -395,7 +401,8 @@ def main():
         for x in sc.objects:
             if " sign " in x.name: x.hide_render = not x.name.startswith(obs[n].name)
         P = np.array([obs[n].matrix_world @ Vector(p) for p in obs[n].bound_box]); lo, hi = P.min(0), P.max(0); H = min(hi[2], 250); mid = (lo + hi) / 2; b = math.radians(float(opt("--turn", "0")) + VIEW[n]); D = 1.45 * H
-        cam.location = (mid[0] + D * math.sin(b), mid[1] - D * math.cos(b), H * 1.12); aim = Vector((mid[0], mid[1], H * .56)); cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler(); cam.data.angle = 2 * math.atan(.44)
+        D = max(D, 1.1 * float(np.hypot(*(hi - lo)[:2]))); H = max(H, .55 * D)
+        cam.location = (mid[0] + D * math.sin(b), mid[1] - D * math.cos(b), H * 1.12); aim = Vector((mid[0], mid[1], min(hi[2], 250) * .5)); cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler(); cam.data.angle = 2 * math.atan(.44)
         sc.render.filepath = str(ROOT / f"output/renders/{TAG}_{n}{'' if day else '_dusk'}.png"); bpy.ops.render.render(write_still=True)
 
 

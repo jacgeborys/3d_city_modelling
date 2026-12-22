@@ -45,3 +45,9 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - Fillers: blocks over 9 m within 2.3 km get piers and floor bands as geometry (`RELIEF`), blind party walls excluded. Blue-shifted measured plaster is pulled back to warm grey.
 - Memory: the build needs ~2 GB, video memory spills to RAM and grows per shot, so one process per shot (2.1-4.4 GB stayed free). Matters for the later animation.
 - Weak: blocks now rather uniform grey, thin horizon line, Marriott podium and some generic offices still too bright at dusk.
+
+## v5: second batch, Royal Castle, memory (same day)
+- `city_landmarks_b.py`, lighter kit (`lite`: no slabs or lamps behind glass), 10k-69k faces each. Measured outlines and heights for all nine. Facades from the 2022 obliques, except The Bridge and Towarowa Towers (building sites then: invented) and Warsaw Trade Tower (obliques cover it only partly).
+- Royal Castle: plan, ridges, dormers, chimneys traced from the 5 cm orthophoto, heights and helmet profile from the DSM. Window rows, mouldings, clock faces, gate and river front composed freely. Waiting for obliques.
+- Memory: far trees were ~40 % of all geometry, now instanced. Free RAM while rendering 2.1 -> 4.6 GB.
+- Fixed: horizon line (sky pixels touching the far ground edge missed the haze), blue-grey blocks now take their hue from the palette of their type.

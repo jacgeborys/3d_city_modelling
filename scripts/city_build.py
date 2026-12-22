@@ -23,7 +23,7 @@ TAG = argv[0]
 opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d
 HEROES = ["WFC | Survey facade", "Warsaw | Palace of Culture v2", "Spektrum | Survey facade", "SKYSAWA | Survey facade",
           "Q22 | September", "PZU Tower | Jana Pawla II 24", "Cosmopolitan | Twarda 4"]
-LANDMARKS = {64451, 155435, 147421, 27164, 91041, 61848, 155928, 32407, 127865, 141019, 120813}      # fids drawn by city_landmarks.py
+LANDMARKS = {121719, 105789, 48713, 145958, 15387, 122547, 151809, 146817, 95400, 68509, 151099, 150677, 28391, 151851, 64451, 155435, 147421, 27164, 91041, 61848, 155928, 32407, 127865, 141019, 120813}      # fids drawn by city_landmarks.py
 SHOTS = {  # position, aim, lens
     "river": ((4350, 1250, 470), (1000, 170, -40), 34),
     "wola": ((-1500, -1150, 420), (700, 230, -40), 32),
@@ -32,6 +32,9 @@ SHOTS = {  # position, aim, lens
     "roofs": ((1500, -900, 170), (900, -250, 10), 32),
     "zlota": ((560, -420, 150), (290, -190, 95), 30),
     "spire": ((-640, -330, 170), (-950, -130, 95), 30),
+    "castle": ((925, 1500, 85), (1095, 1690, -4), 32),
+    "novotel": ((1330, -640, 140), (1010, -330, 40), 32),
+    "spire2": ((-690, -430, 190), (-1000, -10, 62), 32),
     "westtowers": ((-420, -620, 210), (-960, -150, 80), 32),
     "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35)}
 LOOKS = {  # night, sun elevation, sun azimuth (0 = north, clockwise), sun power, sun colour, exposure, haze colour, haze amount
@@ -382,7 +385,7 @@ def build():
             for s in ob.material_slots: flood(s.material)
         for s in ob.material_slots:
             if s.material and s.material not in lit: lit.add(s.material); glassy_only(s.material)
-    with bpy.data.libraries.load(str(ROOT / "output/Warsaw_landmarks_v1.blend")) as (a, new):
+    with bpy.data.libraries.load(str(ROOT / "output/Warsaw_landmarks_v2.blend")) as (a, new):
         new.objects = [o for o in a.objects if o.startswith("LM | ")]
     for ob in new.objects: bpy.context.scene.collection.objects.link(ob)
     log("hand-composed towers", len(new.objects))
@@ -440,8 +443,8 @@ def build():
             q = t[p::4]; h = q[:, 3]; r = np.minimum(np.clip(h * .30, 1.8, 5.2), q[:, 7] * .72) * rng.uniform(.85, 1.2, len(q))
             a = rng.uniform(0, 6.28, len(q)); c, s = np.cos(a)[:, None], np.sin(a)[:, None]
             col = np.clip(q[:, 4:7] * rng.uniform(.75, 1.1, (len(q), 1)) * .5 + np.array([.24, .33, .15]) * .5, .02, .6)
-            if name == "near":                       # instances: 76 M triangles as plain mesh did not fit in memory
-                scatter(f"City | trees near {p}", v, f, q[:, :3] + np.c_[np.zeros((len(q), 2)), h * .58], np.stack([r, r, h * .42], 1), a, col, inst)
+            if True:                       # instances: 76 M triangles as plain mesh did not fit in memory
+                scatter(f"City | trees {name} {p}", v, f, q[:, :3] + np.c_[np.zeros((len(q), 2)), h * .58], np.stack([r, r, h * .42], 1), a, col, inst)
                 continue
             X = np.stack([(v[:, 0] * c - v[:, 1] * s) * r[:, None] + q[:, :1], (v[:, 0] * s + v[:, 1] * c) * r[:, None] + q[:, 1:2],
                           v[:, 2] * (h * .42)[:, None] + (q[:, 2] + h * .58)[:, None]], -1)
@@ -613,6 +616,8 @@ def compositor(haze, amount, name):
     N.tree = t; rl = N.node("CompositorNodeRLayers"); out = N.node("NodeGroupOutput")
     # geometry only; ground at the horizon fades fully into the haze colour, which equals the sky there
     mist = N(rl.outputs["Mist"]); far = mist * mist * mist * mist; f = (mist * amount + far * (1 - amount)) * (N(rl.outputs["Depth"]) < 1e6)
+    grow = N.node("CompositorNodeDilateErode", {"Mask": f}); grow.inputs["Size"].default_value = 1      # sky pixels that touch the far ground edge: otherwise a thin line on the horizon
+    f = f + N(grow.outputs[0]) * (N(rl.outputs["Depth"]) > 1e6)
     im = mix(f, N(rl.outputs["Image"]), haze)
     g = N.node("CompositorNodeGlare", {"Image": im}); g.inputs["Type"].default_value = "Bloom"
     g.inputs["Threshold"].default_value = 1.2 if name == "day" else .9; g.inputs["Strength"].default_value = .08 if name == "day" else .55
