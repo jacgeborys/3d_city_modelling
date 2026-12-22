@@ -155,6 +155,44 @@ def relief(a, b, z0, z1, base, pitch, bay, u0, bays, ww, wh, depth, out):
             if z > z0 and z + h < z1 + .6: out.append((*m, z, L + depth * .8, depth * .84, h, yaw))
 
 
+def loft(L, rec, storey):
+    """Facade of a fitted tower: wall quads with bay/storey coordinates, 3D members, roof quads. Rings run counter-clockwise."""
+    Z = np.array(L["levels"]); V = np.array(L["rings"]); base = L["base"]; V = np.concatenate([V, V[-1:]]); K = V.shape[1]
+    ZZ = np.concatenate([np.repeat(Z[:, None], K, 1), np.array(L["rim"])[None]]); bay = rec["bay"]; top = float(ZZ.max())
+    n = max(1, round((top - base) / storey)); pitch = (top - base) / n; ref = V[len(V) // 2]
+    q = rec["pattern"]; ww, wh = dict(curtain=(.93, .95), bands=(1.02, .72), grid=(.8, .74), punched=(.55, .55), vertical=(.58, 1.02), panels=(1.02, 1.02))[q]
+    ww, wh = rec.get("w", ww), rec.get("h", wh); dp = .16 if ww > .9 else .34
+    walls, uv, info, trim, run = [], [], [], [], 0.
+    P = np.concatenate([V, ZZ[..., None]], 2)
+    for k in range(K):
+        j = (k + 1) % K; l = float(np.hypot(*(ref[j] - ref[k])))
+        if l < .3: continue
+        long = l > 5; bays = max(1, round(l / bay)) if long else l / bay; u0 = 0. if long else run; run = 0. if long else run + bays
+        for i in range(len(P) - 1):
+            a, b, c, d = P[i, k], P[i, j], P[i + 1, j], P[i + 1, k]
+            if max(c[2] - b[2], d[2] - a[2]) < .02: continue
+            walls.append((a, b, c, d)); uv.append([(u, (p[2] - base) / pitch) for u, p in ((u0, a), (u0 + bays, b), (u0 + bays, c), (u0, d))]); info.append((l / bays, u0 + bays if long else 1e4))
+        if ww < .99:
+            w = max(.10, (1 - ww) * bay)
+            for m in range(math.ceil(u0 - 1e-6), math.floor(u0 + bays - 1e-6) + 1):
+                f = (m - u0) / bays; X = P[:, k] * (1 - f) + P[:, j] * f; t = P[:, j, :2] - P[:, k, :2]; t = t / np.maximum(np.hypot(*t.T), 1e-6)[:, None]
+                T = np.c_[t, np.zeros(len(t))] * w / 2; N = np.c_[t[:, 1], -t[:, 0], np.zeros(len(t))] * dp
+                for g0, g1 in ((X - T, X - T + N), (X - T + N, X + T + N), (X + T + N, X + T)): trim.append(np.stack([g0[:-1], g1[:-1], g1[1:], g0[1:]], 1))
+    if wh < .99:
+        h = max(.14, (1 - wh) * pitch); C = V.mean((0, 1))
+        for m in range(1, n + 1):
+            z = base + m * pitch; i = np.searchsorted(Z, z)
+            if z > min(L["rim"]) + .1: break
+            f = (z - Z[i - 1]) / (Z[i] - Z[i - 1]) if 0 < i < len(Z) else 0; c = V[i - 1] * (1 - f) + V[min(i, len(V) - 1)] * f if i else V[0]
+            o = offset(c, dp * .84)
+            if o is None: o = c + (c - C) / np.hypot(*(c - C).T)[:, None] * dp
+            trim += [band(c, z - h / 2, o, z - h / 2), band(o, z - h / 2, o, z + h / 2), band(o, z + h / 2, c, z + h / 2)]
+    g = L["roof"]; R = np.array([[np.nan if v is None else v for v in r] for r in g["z"]], float)[::2, ::2]; s = g["step"] * 2
+    y, x = np.nonzero(np.isfinite(R[:-1, :-1] + R[1:, :-1] + R[:-1, 1:] + R[1:, 1:])); at = lambda a, b: np.stack([g["x0"] + g["step"] / 2 + (x + a) * s, g["y0"] + g["step"] / 2 + (y + b) * s, R[y + b, x + a]], 1)
+    roof = np.stack([at(0, 0), at(1, 0), at(1, 1), at(0, 1)], 1)
+    return dict(walls=walls, uv=uv, info=info, trim=np.concatenate(trim) if trim else np.zeros((0, 4, 3)), roof=roof, cap=[(*v, Z[-1] - .5) for v in V[-1]], floors=n, carved=ww < .99 or wh < .99)
+
+
 def wing_job(jobs): return [wings(*j) for j in jobs]
 
 

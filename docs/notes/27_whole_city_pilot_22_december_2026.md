@@ -32,3 +32,9 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - **Flat roofs**: parapet ring, lift houses, plant. Recessed top storey on some newer flats. Balconies as boxes within 3 km.
 - Limits: towers keep prism shapes (Zlota 44's sail curve, Spire's waist and slanted tops are missing). Recipes read by eye, often from shaded photos.
 - Detailed trees must stay instances (`scatter`): as plain mesh they were ~76 M triangles, used all RAM and quadrupled render time. v2 stills take 9-18 s at 1080p, 48 samples.
+
+## v3: real tower shapes (same day)
+- 17 fitted towers (21 footprints): Zlota 44, Warsaw Spire, Varso, Warsaw Unit, Skyliner, The Bridge, Warsaw Trade Tower, 136468, 53423, Mennica pair, 107306/7, 120813, 28258, 122547, 40206, Towarowa pair. IDs in `GROUPS`.
+- Method: outline radius per 2 degrees and 4 m level from wall returns, DSM where glass gave none; corners from line fits; uprights straightened, `CURVED` towers follow a polynomial. Rim plane and roof grid from the DSM. The recipe facade is then wrapped on it.
+- Colour caution (user): mirror glass in the obliques shows reflected ground. Marriott corrected to green; Towarowa and other brown or dark glass towers unverified.
+- Weak: roof grids look lumpy close up, Spire's waist is very mild, Zlota 44's sail only partly there, dusk offices still blocky.

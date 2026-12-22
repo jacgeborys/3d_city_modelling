@@ -285,9 +285,11 @@ def main():
             pal = pal[pal.min(1) > .55]                # no brick-clad towers
         c = pal[rng.integers(len(pal))] * rng.uniform(.88, 1.08) + rng.normal(0, .012, 3)
         if b["fid"] in measured and t != GLASS:      # measured tone, lifted because the oblique walls are often in shade
-            q = measured[b["fid"]]; q = q * (rng.uniform(.62, .80) / max(q.mean(), .2))
+            q = measured[b["fid"]]; q = q * (rng.uniform(.50, .70) / max(q.mean(), .2)); q = q.mean() + (q - q.mean()) * 1.35
             c = .75 * q + .25 * c
-        b["wall"] = np.clip(c, .05, .95)
+        if t in (SLAB, FLATS, SOCREAL, TENEMENT, OFFICE, PUBLIC):
+            c = c * rng.uniform(.80, .95)
+        b["wall"] = np.clip(c, .05, .88)
     log("types", dict(count))
 
     # ---- roof colour: median of the ortho inside the footprint
@@ -355,7 +357,29 @@ def main():
             g = colour if colour is not None else (q[7],) * 3
             EX.append((*q[:7], *g)); EB.append(k)
 
+    lofts, member = {}, {}
+    if (OUT / "lofts.json").exists():
+        for q in json.loads((OUT / "lofts.json").read_text()):
+            lofts[max(q["ids"], key=lambda i: next((b["h"] for b in B if b["fid"] == i), 0))] = q
+            member.update({i: q for i in q["ids"]})
+    log("fitted towers", len(lofts))
     for k, b in enumerate(B):
+        if b["fid"] in member:                                           # the fitted tower replaces the tall prisms, podiums stay
+            q, rec = member[b["fid"]], recipes[b["fid"]]
+            b["roof"] = np.array((.44, .44, .43))
+            if b["fid"] in lofts:
+                f = cs.loft(q, rec, rec["storey"]); frame, glass = np.array(rec["frame"]), np.array(rec["glass"]); m = len(f["walls"])
+                corner = np.array(rec.get("corner_tone", rec["frame"])); full = rec["pattern"] != "panels"
+                WV.extend(f["walls"]); WUV.extend(f["uv"]); WC.extend([frame] * m); WB.extend([k] * m); GC.extend([glass] * m); CC.extend([corner] * m)
+                P1.extend([(1.2, 1.2, GLASS)] * m if full else [(1.02, 1.02, GLASS)] * m); P2.extend([(.32, seed[k], f["floors"])] * m)
+                P3.extend([(0., 1., i[0]) for i in f["info"]]); P4.extend([(rec.get("corner", 0.), rec.get("crown", 0.), i[1]) for i in f["info"]])
+                P5.extend([(.5 if rec["pattern"] in ("punched", "grid") else .82, float(not full), rec.get("mech", 0.))] * m)
+                trim(k, f["trim"], frame); roofface(k, f["cap"], 0)
+                for r_ in f["roof"]:
+                    roofface(k, [tuple(v) for v in r_], 0)
+            b["tiers"] = [(p, z) for p, z in b["tiers"] if z < b["base"] + .42 * (q["top"] - q["base"])]
+            if not b["tiers"]:
+                continue
         t, h, base = b["type"], b["h"], b["base"]
         bay, pitch, ww, wh, lit, balc = STYLE[t]; jit = rng.uniform(.9, 1.12, 4)
         bay, ww, wh = bay * jit[0], min(ww * jit[1], .95), min(wh * jit[2], .9)
@@ -486,7 +510,7 @@ def main():
              wb=np.array(WB, np.int32), rb=np.array(RB, np.int32), fid=np.array([b["fid"] for b in B]), centre=cen,
              height=np.array([b["h"] for b in B]), palace=np.array(["Pałac Kultury" in b["name"] for b in B]))
     (OUT / "holes.json").write_text(json.dumps(HOLES))
-    towers = sorted(((max(t[1] for t in b["tiers"]), *cen[k], b["name"], b["fid"], b["h"]) for k, b in enumerate(B) if b["h"] > 75), reverse=True)
+    towers = sorted(((b["base"] + b["h"], *cen[k], b["name"], b["fid"], b["h"]) for k, b in enumerate(B) if b["h"] > 75), reverse=True)
     (OUT / "towers.json").write_text(json.dumps(towers))
     log("over 75 m:", len(towers), [(round(t[5]), t[3][:22], t[4]) for t in towers[:12]])
 

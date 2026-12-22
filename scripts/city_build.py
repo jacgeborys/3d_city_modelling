@@ -29,6 +29,8 @@ SHOTS = {  # position, aim, lens
     "low": ((900, -900, 210), (120, 60, 50), 30),
     "onz": ((560, -330, 200), (60, 60, 75), 32),
     "roofs": ((1500, -900, 170), (900, -250, 10), 32),
+    "zlota": ((560, -420, 150), (290, -190, 95), 30),
+    "spire": ((-640, -330, 170), (-950, -130, 95), 30),
     "westtowers": ((-420, -620, 210), (-960, -150, 80), 32),
     "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35)}
 LOOKS = {  # night, sun elevation, sun azimuth (0 = north, clockwise), sun power, sun colour, exposure, haze colour, haze amount
@@ -164,7 +166,7 @@ def facade():
     cu, cv, fu, fv = u.floor(), v.floor(), u.fract(), v.fract()
     glassy = (kind > 4.5) * (kind < 5.5); shed = (kind > 9.5) * (kind < 10.5)
     _, rc = rand(cu + seed * 913, cv, seed * 37)
-    room = mix_f(glassy, cu, (u / 4).floor())                               # office lights switch by room, not by pane
+    room = mix_f(glassy, cu, (u / 5).floor())                               # office lights switch by room, not by pane
     r1, _ = rand(room + seed * 913, cv, seed * 37); r2, _ = rand(room + seed * 517, cv + 71, seed * 11)
     rcol, _ = rand(cu, seed * 53, 3.); rfl, _ = rand(cv, seed * 91, 7.)
     has = ww > .01
@@ -200,11 +202,11 @@ def facade():
     # shade under the lintel gives the windows depth without geometry
     lintel = ramp(fv - .54, wh * .5 - .16, wh * .5, 1., .45)
     curtain = (r1 > .62) * (1 - glassy) * (1 - ground) * .5
-    pic = mix(curtain, mix(pale, scale(glass, ramp(r1, 0., 1., .82, 1.12)), wall), (.42, .39, .34))
+    pic = mix(curtain, mix(pale, scale(glass, ramp(r1, 0., 1., .95, 1.05)), wall), (.42, .39, .34))
     pic = scale(pic, lintel * ramp(r2, 0., 1., .7, 1.3))
     base = mix(pane, body, pic)
     # lit windows
-    share = lit * .62 * ramp(rfl, 0., 1., .45, 1.55); share = share + glassy * (rfl > .86) * .25 + ground * .5
+    share = lit * .62 * ramp(rfl * rfl, 0., 1., .25, 2.3); share = share + glassy * (rfl > .86) * .25 + ground * .5
     on = pane * (1 - pale) * (r2 < share) * clamp01(night() * 1.4)
     office = ((kind > 4.5) * (kind < 6.5) + (kind > 7.5) * (kind < 9.5)) > .5
     warm = mix(r1, (1., .46, .16), (1., .68, .36)); cool = mix(r1, (1., .62, .32), (1., .84, .66))
@@ -462,7 +464,7 @@ def build():
     X = boxes(np.array([(t[1], t[2], t[0] + 1.5) for t in tw]), (.7, .7, .9)); F = (BOX[None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4)
     mesh("City | beacons", X, np.full(len(F), 4), F, [simple("City | beacon", (.3, .02, .02), .4, emit=(1, .03, .02), power=60)])
     X = []                                                                   # masts the DSM grid cannot hold (heights approximate)
-    for key, tall in (("Varso Tower", 78), ("Warsaw Spire", 30)):
+    for key, tall in (("Varso Tower", 78), ("Warsaw Spire", 28)):
         t = max((t for t in tw if t[3] == key), default=None)
         if t: X += [boxes(np.array([(t[1], t[2], t[0] + tall * i / 6)]), (3 - .45 * i, 3 - .45 * i, tall / 6), 0.)[0] for i in range(6)]
     if X: mesh("City | masts", np.array(X), np.full(6 * len(X), 4), (BOX[None] + (np.arange(len(X)) * 8)[:, None, None]).reshape(-1, 4),

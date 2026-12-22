@@ -8,6 +8,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `city_ortho.py` GUGiK WMS orthophoto sheets for the city: 2 m wide, 0.5 m centre (~75 MB). -> data/raw/ortho_city
 - `city_data.py` py -3.8: BDOT + LoD1 2024 + 2025 DSM -> prisms, facade types, roofs, terrain, water, trees, lamps, cars in data/work/city.
 - `city_shapes.py` helpers for city_data: roof wings, parapets, cornices, rooftop plant, balconies, 3D facade members, measured window rhythm.
+- `city_tower_points.py` crops raw 2025 LiDAR around the skyline towers (~25 s). `city_lofts.py` fits their real shapes (~10 s, check output/diagnostics/city_lofts.png); run both before city_data.
 - `city_towers.json` window recipe per tower (BDOT fid): pattern, colours, bay, storey, window share, corners, crown.
 - `city_build.py` Blender: city scene, procedural facade shader, day/dusk/night looks, EEVEE stills.
 
