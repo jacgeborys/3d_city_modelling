@@ -257,6 +257,8 @@ def main():
         if i.name.startswith("core.jpg"): i.filepath = str(D / "core_clean.jpg"); i.reload()
     aerial_image = C.image; C.image = lambda n, colour=True: aerial_image("core_clean.jpg" if n == "core.jpg" else n, colour)
     swap("City | ground", ground()); swap("City | water", river()); swap("City | concrete", deck()); swap("City | facade", C.facade()); relight(bpy.data.objects["Warsaw | Palace of Culture v2"]); F = vehicles(); w, sun = world(); comp = compositor()
+    before = sum(i.size[0] * i.size[1] * 4 for i in bpy.data.images) / 1e6; bpy.data.orphans_purge(do_recursive=True)      # replaced materials and their images only cost memory (nothing is saved)
+    print("FLY images MB", round(before), "->", round(sum(i.size[0] * i.size[1] * 4 for i in bpy.data.images) / 1e6), [(i.name[:28], i.size[0], i.users) for i in sorted(bpy.data.images, key=lambda i: -i.size[0] * i.size[1])[:6]], flush=True)
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; r = sc.render; r.engine = "BLENDER_EEVEE"; wd = int(opt("--size", 1280)); r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = wd, wd * 9 // 16, 100, FPS
     e = sc.eevee; e.taa_render_samples = int(opt("--samples", 16)); e.use_raytracing = True; e.ray_tracing_options.resolution_scale = "2"; e.shadow_pool_size = "512"; e.shadow_resolution_scale = .6; e.use_shadows = True
     r.use_motion_blur = "--sharp" not in C.argv; r.motion_blur_shutter = .4; e.motion_blur_steps = 1; r.image_settings.file_format = "PNG"; a, b = map(int, opt("--frames", f"1:{LAST}").split(":")); print("FLY ready", round(time.time() - t0), flush=True)

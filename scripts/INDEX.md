@@ -14,6 +14,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `city_traffic.py` py -3.8: simulated cars, vans, buses, trams on BDOT10k carriageways (traffic.npz) and the aerial photo with painted cars removed and lanes drawn (core_clean.jpg, oldtown_clean.jpg).
 - `city_flyover.py` Blender, on a saved city scene: camera path, moving traffic, light from afternoon to dusk, haze, cloud shade, river wind. imports -> city_build. `city_flyover.sh NAME` renders in blocks and encodes the mp4.
 - `city_palace_light.py` Palace of Culture: floodlights on its real ledges, dark recesses, lit offices, weathered stone. used by <- city_flyover (not yet in the saved v5 scene).
+- `city_photo.py` py -3.8 module: cuts 2022 oblique photos in a geometry the model can copy. `city_match_render.py` Blender: renders the saved scene in that same geometry (views from a json list).
 - `city_shots.sh` renders stills of a saved city, one process per shot; `ram_guard.py` kills a command under 1.5 GB free RAM.
 - `city_towers.json` window recipe per tower (BDOT fid): pattern, colours, bay, storey, window share, corners, crown.
 - `city_build.py` Blender: city scene, procedural facade shader, day/dusk/night looks, EEVEE stills.
