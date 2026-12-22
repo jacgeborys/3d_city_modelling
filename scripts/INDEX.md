@@ -3,6 +3,12 @@ Generated from module docstrings and local imports. Scripts import each other by
 Columns: lines, purpose (first docstring sentence), imports -> local modules it uses, used by <- local modules that import it.
 Regenerate after adding scripts (docs generator lives outside the repo; ask Claude).
 
+## Whole-city model (current direction, 22 Dec 2026)
+
+- `city_ortho.py` GUGiK WMS orthophoto sheets for the city: 2 m wide, 0.5 m centre (~75 MB). -> data/raw/ortho_city
+- `city_data.py` py -3.8: BDOT + LoD1 2024 + 2025 DSM -> prisms, facade types, roofs, terrain, water, trees, lamps, cars in data/work/city.
+- `city_build.py` Blender: city scene, procedural facade shader, day/dusk/night looks, EEVEE stills.
+
 ## Current ONZ / Warsaw Central scene (onz_run -> onz_context_render / facade_batch)
 
 - `onz_amber.py` (182) Optional afternoon still. imports -> onz_blocks, onz_context_data · used by <- onz_context_render

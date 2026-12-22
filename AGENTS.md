@@ -2,8 +2,8 @@
 
 ## Context and resume
 - "Compact" means summarizing earlier chat to free active context. A checkpoint saves progress on disk and frees no context. Never guess remaining tokens or recommend timing without a visible usage signal.
-- If the user will compact, record the scene, limits, decisions and next action in README.md lines 5–9, then stop. Never trigger compaction or routinely prompt for it.
-- After compaction use the handoff. Read README.md lines 5–9 only for missing context. Skip histories and transcripts.
+- If the user will compact, record the scene, limits, decisions and next action in README.md lines 5–11, then stop. Never trigger compaction or routinely prompt for it.
+- After compaction use the handoff. Read README.md lines 5–11 only for missing context. Skip histories and transcripts.
 - Answer advice first. Clarify ambiguous continuations before large builds.
 
 ## Work loop
