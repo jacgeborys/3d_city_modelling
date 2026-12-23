@@ -1,7 +1,7 @@
 """Aerial stills of the whole city in daylight, one Blender run for all views (Blender 5.2).
 
   blender -b output/Warsaw_city_v5.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--fog .45] [--ao 0] [--aodist 12]
-Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/aerials/TAG/SHOT.png
+Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/renders/TAG/SHOT.png
 """
 import sys, time
 from pathlib import Path
@@ -38,7 +38,7 @@ if "--probe" in C.argv:                                                         
             h = sc.ray_cast(dg, Vector((820 + i - (j + 30) * .39, j, 6)), d); 
             if h[0]: n[h[4].name, round(h[1].x, -1), round(h[1].y, -1), round(h[1].z, -1)] += 1
     print("AIR probe", n.most_common(25), flush=True)
-out = C.ROOT / "output/aerials" / C.TAG; out.mkdir(parents=True, exist_ok=True); print("AIR ready", round(time.time() - t0), flush=True)
+out = C.ROOT / "output/renders" / C.TAG; out.mkdir(parents=True, exist_ok=True); print("AIR ready", round(time.time() - t0), flush=True)
 for k in opt("--shots", ",".join(SHOTS)).split(","):
     s = time.time(); p, a, lens = SHOTS[k]; cam.location = p; cam.rotation_euler = (Vector(a) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; sc.frame_set(1); F.light(0., 3., w, sun, comp, p)
     if cars: F.pose(cars, 3.)
