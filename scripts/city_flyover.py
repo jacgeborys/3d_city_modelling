@@ -95,10 +95,13 @@ def world():
     s = bpy.data.lights.new("Fly sun", "SUN"); s.angle = math.radians(1.1); o = bpy.data.objects.new("Fly sun", s); sc.collection.objects.link(o); return w, o
 
 
-def compositor():
+def compositor(ao=0.):
+    """ao: strength of the ambient occlusion pass (streets, courtyards, roof steps, wall feet); 0 = off."""
     v = sc.view_layers[0]; v.use_pass_mist = v.use_pass_z = v.use_pass_position = True; t = bpy.data.node_groups.new("Fly look", "CompositorNodeTree"); sc.compositing_node_group = t
     t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); N.tree = t; rl = N.node("CompositorNodeRLayers"); out = N.node("NodeGroupOutput"); val = lambda n: value(t, n)
-    im, depth, pos, mist = (N(rl.outputs[k]) for k in ("Image", "Depth", "Position", "Mist")); solid = depth < 1e6; px, py, pz = split(pos); cx, cy, cz = val("cx"), val("cy"), val("cz")
+    im, depth, pos, mist = (N(rl.outputs[k]) for k in ("Image", "Depth", "Position", "Mist")); solid = depth < 1e6
+    if ao: v.use_pass_ambient_occlusion = True; k = 1 - (1 - split(N(rl.outputs["Ambient Occlusion"]))[0]) * solid * ao; im = mul(im, vec(k, N.m("POWER", k, .95), N.m("POWER", k, .88)))      # shade is a little cooler
+    px, py, pz = split(pos); cx, cy, cz = val("cx"), val("cy"), val("cz")
     # drifting cloud shade: broad, soft patches of weaker sunlight
     drift = val("drift"); cloud = N(N.node("ShaderNodeTexNoise", {"Vector": vec((px + drift) * .001, (py + drift * .4) * .001, 4.2), "Scale": 1.15, "Detail": 3., "Roughness": .5}).outputs[0])
     shade = ramp(cloud, .47, .60) * solid * val("shade"); im = mul(im, vec(1 - shade * .36, 1 - shade * .33, 1 - shade * .27))

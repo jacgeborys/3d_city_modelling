@@ -133,7 +133,7 @@ def skysawa():
 def shrink():
     """Halve sheets that are only a backdrop: makes room in RAM and graphics memory for the sharp roof photo."""
     for i in bpy.data.images:
-        k = {"core": 2, "wide": 2, "ONZ_wall_quality": 4, "ortho_10cm": 4}.get(i.name.split(".")[0], 1)
+        k = {"core": 2, "wide": 2, "glow": 4, "ground_wide": 2, "ONZ_wall_quality": 4, "ortho_10cm": 4}.get(i.name.split(".")[0], 1)
         if k > 1: i.scale(i.size[0] // k, i.size[1] // k)
 
 

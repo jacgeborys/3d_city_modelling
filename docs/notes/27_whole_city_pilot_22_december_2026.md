@@ -79,3 +79,5 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - MSN: outline and height from LiDAR; walls and the few windows from three 2024-2026 photos, positions within about 2 m. The north-west block is a plain box.
 - SKYSAWA: its panes shared a blue metallic mirror material with Spektrum and WFC. Now its own near-black glass.
 - Horizon line in aerials: came from the far edge of "City | beyond"; city_aerials.py removes that object.
+- Fog and occlusion (aerials_v4_fog): haze x1.5 with a paler grey, EEVEE occlusion pass (12 m, strength .75) multiplied in before the haze. Occlusion costs no extra memory.
+- Memory: private peak was 11.6 GB; what spills from the 6 GB graphics card lands in RAM. city_cull.py keeps the camera's view plus 300 m; on defilad 0.05 % of pixels changed noticeably. Never start two batches at once (city_aerials.sh refuses).
