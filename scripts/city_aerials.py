@@ -9,22 +9,21 @@ import bpy
 from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import city_flyover as F
-import city_ground_mat, city_palace_top, city_real
+import city_ground_mat, city_palace_top, city_real, city_special
 C, sc, opt = F.C, F.sc, F.opt
 SHOTS = {  # position, aim, lens
     "palace": ((1080, -760, 330), (540, -90, 40), 30), "defilad": ((1030, -430, 260), (610, -90, 55), 25), "rondo": ((190, -230, 210), (10, 0, 0), 28), "saski": ((1000, 330, 250), (720, 900, 0), 30),
-    "centre": ((2100, -1500, 620), (450, 0, 0), 32), "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35), "river": ((4350, 1250, 470), (1000, 170, -40), 34), "muranow": ((520, 1250, 240), (100, 1750, 0), 30), "down": ((620, -420, 700), (620, -400, 0), 32)}
+    "centre": ((2100, -1500, 620), (450, 0, 0), 32), "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35), "river": ((4350, 1250, 470), (1000, 170, -40), 34), "trinity": ((985, 545, 95), (893, 642, 20), 40), "msn": ((655, -95, 60), (740, 25, 6), 32), "skysawa": ((330, 330, 190), (135, 97, 78), 32), "muranow": ((520, 1250, 240), (100, 1750, 0), 30), "down": ((620, -420, 700), (620, -400, 0), 32)}
 DAY = (0., 43., 148., 7.6, (1, .95, .89), .30, (.46, .58, .76), ((.46, .58, .76), (.34, .50, .78), (.17, .34, .70), (.07, .17, .45)), (1.05, 1.05, 1.08), .05)
 
 t0 = time.time()
 for o in [o for o in bpy.data.objects if o.type == "LIGHT"]: bpy.data.objects.remove(o)
 F.swap("City | ground", city_ground_mat.ground()); city_ground_mat.marks(); city_ground_mat.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck())
-m, put = F.material("Air | beyond"); x, y, _ = F.split(F.N(F.N.node("ShaderNodeNewGeometry").outputs["Position"])); q = F.ramp(F.N.m("SQRT", x * x + y * y), 25000., 80000.)
-put(Base_Color=F.mix(q, (.10, .12, .07), (0., 0., 0.)), Roughness=1., Specular_IOR_Level=0., Emission_Color=(*DAY[6], 1), Emission_Strength=q * .77); F.swap("City | beyond", m)      # far edge melts into the haze, no line on the horizon
-P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); city_real.apply(); print("AIR materials", round(time.time() - t0), flush=True)
+bpy.data.objects.remove(bpy.data.objects["City | beyond"])      # its far edge drew a line on the horizon; the hazy sky below the horizon does the same job
+P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); city_special.apply(); city_real.apply(); print("AIR materials", round(time.time() - t0), flush=True)
 cars = F.vehicles() if "--cars" in C.argv else None
 if not cars: bpy.data.objects.remove(bpy.data.objects["City | cars"])
-w, sun = F.world(); comp = F.compositor(); [setattr(n.inputs["Y"], "default_value", 0) for n in comp.nodes if n.type == "TRANSLATE"]; bpy.data.orphans_purge(do_recursive=True); F.KEYS.clear(); F.KEYS.update({0.: DAY, 1.: DAY})
+w, sun = F.world(); comp = F.compositor(); bpy.data.orphans_purge(do_recursive=True); F.KEYS.clear(); F.KEYS.update({0.: DAY, 1.: DAY})
 r = sc.render; r.engine = "BLENDER_EEVEE"; r.use_motion_blur = False; r.image_settings.file_format = "PNG"; r.resolution_percentage = 100; r.resolution_x = int(opt("--size", 1600)); r.resolution_y = r.resolution_x * 9 // 16
 sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.look = "None"; e = sc.eevee; e.taa_render_samples = int(opt("--samples", 24)); e.use_raytracing = True; e.ray_tracing_options.resolution_scale = "2"; e.shadow_pool_size = "512"; e.shadow_resolution_scale = .8; e.use_shadows = True
 cam = bpy.data.objects.new("Air camera", bpy.data.cameras.new("Air camera")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_start, cam.data.clip_end = 20, 400000; cam.data.sensor_width = 36

@@ -109,8 +109,8 @@ def compositor():
     dx, dy = px - cx, py - cy; h = N.m("SQRT", N.m("MAXIMUM", dx * dx + dy * dy, 1.)); col = N.node("CompositorNodeRGB") if hasattr(bpy.types, "CompositorNodeRGB") else N.node("ShaderNodeRGB"); col.name = "haze"
     air = mul(N(col.outputs[0]), side(dx / h, dy / h, val("sx"), val("sy"), 1.)); air = mix(solid, N(col.outputs[0]), air); im = mix(f, im, air)
     # a band around the far edge of the ground takes the sky just above it: otherwise a thin line shows on the horizon
-    grow = N.node("CompositorNodeDilateErode", {"Mask": (depth > 30000.) * solid}); grow.inputs["Size"].default_value = 3; band = N(grow.outputs[0]) * (depth > 30000.)
-    up = N.node("CompositorNodeTranslate", {"Image": im}); up.inputs["Y"].default_value = -9; im = mix(band, im, N(up.outputs[0]))
+    grow = N.node("CompositorNodeDilateErode", {"Mask": (depth > 5500.) * solid}); grow.inputs["Size"].default_value = 3; band = N(grow.outputs[0]) * (depth > 30000.)
+    up = N.node("CompositorNodeTranslate", {"Image": im}); up.inputs["Y"].default_value = -9; inside = N.node("CompositorNodeTranslate", {"Image": depth > -1.}); inside.inputs["Y"].default_value = -9; im = mix(band * (N(inside.outputs[0]) > .5), im, N(up.outputs[0]))      # nothing to take above the top edge of the picture
     g = N.node("CompositorNodeGlare", {"Image": im}); g.name = "bloom"; g.inputs["Type"].default_value = "Bloom"; g.inputs["Threshold"].default_value = 1.; g.inputs["Size"].default_value = .5
     t.links.new(g.outputs[0], out.inputs[0]); return t
 
@@ -248,7 +248,7 @@ def main():
     for i in bpy.data.images:
         if i.name.startswith("core.jpg"): i.filepath = str(D / "core_clean.jpg"); i.reload()
     aerial_image = C.image; C.image = lambda n, colour=True: aerial_image("core_clean.jpg" if n == "core.jpg" else n, colour)
-    import city_ground_mat as G; swap("City | ground", G.ground()); G.marks(); G.thin_trees(); swap("City | water", river()); swap("City | concrete", deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); relight(bpy.data.objects["Warsaw | Palace of Culture v2"]); import city_real; city_real.apply(); F = vehicles(); w, sun = world(); comp = compositor()
+    import city_ground_mat as G; swap("City | ground", G.ground()); G.marks(); G.thin_trees(); swap("City | water", river()); swap("City | concrete", deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); relight(bpy.data.objects["Warsaw | Palace of Culture v2"]); import city_real, city_special; city_special.apply(); city_real.apply(); F = vehicles(); w, sun = world(); comp = compositor()
     before = sum(i.size[0] * i.size[1] * 4 for i in bpy.data.images) / 1e6; bpy.data.orphans_purge(do_recursive=True)      # replaced materials and their images only cost memory (nothing is saved)
     print("FLY images MB", round(before), "->", round(sum(i.size[0] * i.size[1] * 4 for i in bpy.data.images) / 1e6), [(i.name[:28], i.size[0], i.users) for i in sorted(bpy.data.images, key=lambda i: -i.size[0] * i.size[1])[:6]], flush=True)
     sc.view_settings.look = "None"; sc.view_settings.view_transform = "Khronos PBR Neutral"; r = sc.render; r.engine = "BLENDER_EEVEE"; wd = int(opt("--size", 1280)); r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = wd, wd * 9 // 16, 100, FPS

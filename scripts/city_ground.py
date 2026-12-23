@@ -151,7 +151,8 @@ def trees():
     for name in ("wide", "core"):                                              # the finer sheet wins where it covers
         w, s, size, n = SHEETS[name]; im = cv2.imread(str(D / f"ground_{name}.png"), -1)[..., [2, 1, 0, 3]]; i, j = ((s + size - t[:, 1]) / size * n).astype(int), ((t[:, 0] - w) / size * n).astype(int); ok = (i >= 0) & (j >= 0) & (i < n) & (j < n); val[ok] = im[i[ok], j[ok]]
     d = (val - 128) / STEPS; pt = shapely.points(t); inside = lambda g: np.isin(np.arange(len(t)), shapely.STRtree(pt).query(g, predicate="contains")[1])
-    park = inside(osm("multipolygons", "leisure IN ('park','garden') OR natural='wood' OR landuse='forest'")[0]); wall = inside(C.layer("BUBD_A")[0]); road = d[:, 0] > -.5; path = park & (np.maximum(d[:, 1], d[:, 2]) > -2.2)
+    park = inside(osm("multipolygons", "leisure IN ('park','garden') OR natural='wood' OR landuse='forest'")[0]); wall = inside(np.append(C.layer("BUBD_A")[0], shapely.Polygon([(695, 78), (699, 63), (707, 62), (744, -33), (784, -19), (746, 80)]).buffer(3)));      # MSN by its LiDAR outline
+    road = d[:, 0] > -.5; path = park & (np.maximum(d[:, 1], d[:, 2]) > -2.2)
     keep = ~(wall | road | path); np.save(D / "trees_keep.npy", keep); log("trees", len(t), "kept", keep.sum(), "dropped: walls", wall.sum(), "road", road.sum(), "park paths", path.sum())
 
 

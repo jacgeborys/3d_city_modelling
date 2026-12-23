@@ -71,3 +71,11 @@ User feedback on v1: tall buildings unconvincing, city boxy from above. Asked fo
 - 35.5k of 444k trees removed: on roads, inside buildings, on park paths.
 - Fixed: roof units floated beside concave roofs (inside test used "any crossing" instead of odd count): 61k -> 35k units.
 - Left: bridges and viaducts keep the old deck material; old static cars are still in the .blend and are removed only by city_aerials.py; dense parks look like uniform carpets of small trees.
+
+## LiDAR roofs and three corrected buildings (23 December 2026)
+- city_lidar_roofs.py: 4,885 roofs of 3,986 buildings in the area of dsm_050.npy. 3,442 are split into planes with vertical steps, the other 1,443 (planes explain under 60 %) are triangulated surfaces. The old roof, gables and chimneys are sunk below the ground at load time. 32 roofs skipped: their building was already replaced by a landmark.
+- Colour: 2025 orthophoto, 0.2 m in the central 2.1 x 2 km, 0.4 m in the rest. The photo carries its own shadows. At 0.4 m close views looked smeared: that was the photo resolution, not a texture fault.
+- Holy Trinity church: radii and heights from LiDAR; windows, porches and lantern from 2022 obliques.
+- MSN: outline and height from LiDAR; walls and the few windows from three 2024-2026 photos, positions within about 2 m. The north-west block is a plain box.
+- SKYSAWA: its panes shared a blue metallic mirror material with Spektrum and WFC. Now its own near-black glass.
+- Horizon line in aerials: came from the far edge of "City | beyond"; city_aerials.py removes that object.

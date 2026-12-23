@@ -23,7 +23,7 @@ def main():
     im = C.image; C.image = lambda n, colour=True: im("core_clean.jpg" if n == "core.jpg" else n, colour)
     import city_ground_mat as G; F.swap("City | ground", G.ground()); G.marks(); G.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck()); import city_palace_top; city_palace_top.build(bpy.data.objects["Warsaw | Palace of Culture v2"]); F.relight(bpy.data.objects["Warsaw | Palace of Culture v2"])
     if "--plain" not in C.argv:
-        import city_real; city_real.apply()
+        import city_real, city_special; city_special.apply(); city_real.apply()
     else: F.swap("City | facade", C.facade())
     cars = F.vehicles(); w, sun = F.world(); comp = F.compositor(); bpy.data.orphans_purge(do_recursive=True)
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = opt("--look", "AgX - High Contrast"); r = sc.render; r.engine = "BLENDER_EEVEE"; r.resolution_percentage = 100; r.use_motion_blur = False; r.image_settings.file_format = "PNG"

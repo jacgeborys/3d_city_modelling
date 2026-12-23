@@ -44,7 +44,7 @@ def trees():
 # ---------------------------------------------------------------- roofs
 def roof():
     m, put = material("Real | roof"); x, y, z = split(position()); pitched, seed, height = split(attr("rk")); own = attr("roof", "Color"); noise = N(N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .30, "Detail": 6., "Roughness": .65}).outputs[0])
-    photo = (height < 32) * (pitched < .5); c = mix(photo * .85, own, C.rich(C.aerial(x, y), 1.1)); g = split(c)[1]; c = scale(c, ramp(g, .10, .50, .50, .78) * ramp(noise, .3, .7, .80, 1.14)); tar, _ = rand(seed * 41, 2., 7.); c = mix((tar > .60) * (1 - pitched) * .75, c, scale(vec(.075, .077, .082), ramp(noise, .3, .7, .7, 1.3)))
+    photo = (height < 32) * (pitched < .5); c = mix(photo * .85, own, C.rich(__import__("city_special").photo(x, y), 1.1)); g = split(c)[1]; c = scale(c, ramp(g, .10, .50, .50, .78) * ramp(noise, .3, .7, .80, 1.14)); tar, _ = rand(seed * 41, 2., 7.); c = mix((tar > .60) * (1 - pitched) * .75, c, scale(vec(.075, .077, .082), ramp(noise, .3, .7, .7, 1.3)))
     c = scale(c, (1 - .16 * pitched * ((z * 3.2).fract() < .22)) * shade(9.)); return put(Base_Color=c, Roughness=.80, Emission_Color=scale(mix(1., c, C.SODIUM, "MULTIPLY"), clamp01(lampglow(x, y)) * night() * .10), Emission_Strength=1.)
 
 
