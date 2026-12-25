@@ -163,6 +163,9 @@ SODIUM = (1., .60, .28)
 def shade(dist): return 1.                       # city_real.py swaps in contact shade
 
 
+def scan(u, z, colour): return 1.             # city_scans.py swaps in scanned plaster and brick
+
+
 def facade():
     m, put = material("City | facade")
     uv = N(N.node("ShaderNodeUVMap", uv_map="bays").outputs[0]); u, v, _ = split(uv)
@@ -200,7 +203,7 @@ def facade():
     # most Warsaw plaster is off-white or cream (checked against drone photos); strongly coloured walls keep their colour
     lr, lg, lb = split(wall); fresh, _ = rand(seed * 131, 3., 9.); wall = mix((fresh > .35) * (1 - glassy) * ramp(lr - lb, .10, .24, .62, 0.), wall, mix(fresh > .7, (.70, .66, .57), (.78, .775, .76)))
     streak = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x * .9, y * .9, z * .07), "Scale": 1., "Detail": 4., "Roughness": .6}).outputs[0]); tone = tone * ramp(streak, .32, .68, .86, 1.06) * shade(7.)
-    body = scale(wall, tone)
+    tone = tone * scan(u * bay, z, wall); body = scale(wall, tone)
     r3, _ = rand(seed * 77, 5., 1.)
     accent = mix(r3 > .5, scale(wall, .62), (.80, .79, .76))
     body = mix(parapet, body, accent)

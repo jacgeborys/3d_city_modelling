@@ -1,6 +1,6 @@
 """Aerial stills of the whole city in daylight, one Blender run for all views (Blender 5.2).
 
-  blender -b output/Warsaw_city_v5.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--fog .45] [--ao 0] [--aodist 12]
+  blender -b output/Warsaw_city_v5.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--real2] [--fog .45] [--ao 0] [--aodist 12]
 Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/renders/TAG/SHOT.png
 """
 import sys, time
@@ -18,14 +18,21 @@ DAY = (0., 43., 148., 7.6, (1, .95, .89), .30, (.46, .58, .76), ((.46, .58, .76)
 
 if float(opt("--fog", .45)) > 1: DAY = (*DAY[:3], 8.4, *DAY[4:6], (.60, .67, .76), ((.60, .67, .76), (.42, .55, .77), *DAY[7][2:]), *DAY[8:])      # misty day: paler, greyer air
 
-t0 = time.time()
+t0 = time.time(); REAL2 = "--real2" in C.argv      # full crowns, scanned surfaces, photographed sky, traffic
+if REAL2: import city_scans; city_scans.use(city_ground_mat)
 for o in [o for o in bpy.data.objects if o.type == "LIGHT"]: bpy.data.objects.remove(o)
 F.swap("City | ground", city_ground_mat.ground()); city_ground_mat.marks(); city_ground_mat.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck())
 bpy.data.objects.remove(bpy.data.objects["City | beyond"])      # its far edge drew a line on the horizon; the hazy sky below the horizon does the same job
 P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); city_special.apply(); city_real.apply(); print("AIR materials", round(time.time() - t0), flush=True)
 cars = F.vehicles() if "--cars" in C.argv else None
 if not cars: bpy.data.objects.remove(bpy.data.objects["City | cars"])
-w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12)); one = opt("--shots", "").split(",")
+one = opt("--shots", "").split(",")
+if REAL2:
+    import city_trees, city_cars
+    assert len(one) == 1 and one[0], "--real2 needs one shot per run: details follow the camera"
+    city_trees.build(SHOTS[one[0]][0]); city_cars.still(SHOTS[one[0]][0])
+w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12))
+if REAL2: city_scans.sky(w, DAY[6], DAY[2])
 if len(one) == 1 and one[0]: city_cull.view(*SHOTS[one[0]])                      # a single view: leave out what it cannot see
 bpy.data.orphans_purge(do_recursive=True); F.KEYS.clear(); F.KEYS.update({0.: DAY, 1.: DAY})
 r = sc.render; r.engine = "BLENDER_EEVEE"; r.use_motion_blur = False; r.image_settings.file_format = "PNG"; r.resolution_percentage = 100; r.resolution_x = int(opt("--size", 1600)); r.resolution_y = r.resolution_x * 9 // 16

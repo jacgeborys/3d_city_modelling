@@ -11,7 +11,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `city_tower_points.py` crops raw 2025 LiDAR around the skyline towers (~25 s). `city_lofts.py` fits their real shapes (~10 s, check output/diagnostics/city_lofts.png); run both before city_data.
 - `city_landmark_roofs.py` measured rooftop equipment as boxes (~3 s). `city_landmarks.py` (Blender, ~25 s) builds the ten hand-composed towers and their previews; `--only name --turn deg --look dusk` for one.
 - `city_landmarks_b.py` second batch and the Royal Castle, executed by city_landmarks.py (never run alone).
-- `city_traffic.py` py -3.8: simulated cars, vans, buses, trams on BDOT10k carriageways (traffic.npz) and the aerial photo with painted cars removed and lanes drawn (core_clean.jpg, oldtown_clean.jpg).
+- `city_traffic.py` py -3.8: simulated cars, vans, buses, trams on BDOT10k carriageways (traffic_v2.npz, OSM one-way directions) and the aerial photo with painted cars removed and lanes drawn (core_clean.jpg, oldtown_clean.jpg).
 - `city_flyover.py` Blender, on a saved city scene: camera path, moving traffic, light from afternoon to dusk, haze, cloud shade, river wind. imports -> city_build. `city_flyover.sh NAME` renders in blocks and encodes the mp4.
 - `city_palace_light.py` Palace of Culture: floodlights on its real ledges, dark recesses, lit offices, weathered stone. used by <- city_flyover (not yet in the saved v5 scene).
 - `city_palace_top.py` Palace of Culture above 112 m, rebuilt from obliques and LiDAR (gallery, attic, antenna deck, arcade, clock, roof, spire), applied in memory before city_palace_light. used by <- city_flyover, city_ref_render. `palace_top_preview.py` renders the Palace alone.
@@ -20,6 +20,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - `city_special.py` Blender: puts those roofs in, plus Holy Trinity church, MSN and dark SKYSAWA glass, in memory before city_real. used by <- city_aerials, city_ref_render, city_flyover.
 - `city_aerials.py` Blender: daylight aerial stills, no vehicles unless --cars; --fog mist, --ao ambient occlusion. `city_aerials.sh` runs it once per view. `city_cull.py` drops what that one camera cannot see (memory).
 - `city_photo.py` py -3.8 module: cuts 2022 oblique photos in a geometry the model can copy. `city_match_render.py` Blender: renders the saved scene in that same geometry (views from a json list).
+- Realism pass 2, used by `city_aerials.py --real2`: `city_trees_data.py` (py -3.8, trees_v2.npz), `city_trees.py` (crowns in three levels of detail), `city_cars.py` (standing traffic), `city_scans.py` (scanned surfaces, photographed sky). `city_check.py` py -3.8: finds misplaced trees and cars, --fix drops them.
 - `city_real.py` realism pass on the open city scene (leafy trees, contact shade, plaster, roof plant, dark tower glass, Palace spire). used by <- city_flyover, city_ref_render.
 - `ref_photos.py` finds and downloads Commons reference photos with credits. `ref_cameras.py` solves their cameras from tower tops. `city_ref_render.py` Blender: same camera and similar light. `ref_sheet.py` photo next to render, with tone numbers.
 - `city_shots.sh` renders stills of a saved city, one process per shot; `ram_guard.py` kills a command under 1.5 GB free RAM.

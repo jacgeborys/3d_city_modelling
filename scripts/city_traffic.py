@@ -1,8 +1,8 @@
-"""Street traffic for the flyover (py -3.8): simulates cars, vans, buses and trams on the BDOT10k carriageways -> data/work/city/traffic.npz
+"""Street traffic for the flyover (py -3.8): simulates cars, vans, buses and trams on the BDOT10k carriageways -> data/work/city/traffic_v2.npz
 
   py -3.8 -W ignore scripts/city_traffic.py [seconds] [sim|photo]
 
-One line per carriageway in BDOT: a main road with a parallel twin is one-way, and the twin lies on the driver's left (right-hand traffic).
+One line per carriageway in BDOT; driving directions come from OSM (osm_oneway), else a main road with a parallel twin is one-way with the twin on the left.
 Vehicles follow the one ahead (intelligent driver model), stop at red lights, turn at junctions. Volumes, lights and routes are invented.
 Output per vehicle kind: position and heading every 1/4 s; static kerbside cars; also the cleaned aerial photo (painted cars removed, markings drawn).
 """
@@ -54,6 +54,33 @@ def oneway(lines, names, lo, hi):
     return np.where(np.abs(vote) > .45 * cnt, np.sign(vote), 0).astype(int)
 
 
+def osm_points():
+    """Points every 5 m on the drivable OSM roads: position, direction of the line, +1 / -1 one-way along / against it, 0 two-way."""
+    import re
+    from pyproj import Transformer
+    f = Transformer.from_crs(4326, 2180, always_xy=True).transform; P, Tn, O = [], [], []; db = sqlite3.connect("file:" + str(D / "osm/warsaw_osm.gpkg").replace("\\", "/") + "?mode=ro", uri=True)
+    ok = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service"); size = (0, 32, 48, 48, 64)
+    for blob, hw, tags in db.execute("SELECT geom, highway, other_tags FROM lines WHERE highway IS NOT NULL"):
+        if hw.replace("_link", "") not in ok: continue
+        g = shapely.from_wkb(bytes(blob[8 + size[(blob[3] >> 1) & 7]:])); c = np.array(g.coords)[:, :2]; c = np.c_[f(c[:, 0], c[:, 1])] - (OX, OY)
+        if abs(c[:, 0] - CX0).min() > R + 200 or abs(c[:, 1] - CY0).min() > R + 200: continue
+        t = tags or ""; one = re.search(r'"oneway"=>"([^"]+)"', t); one = one.group(1) if one else ("yes" if "roundabout" in t else "no"); s = LineString(c); d = np.arange(.5, max(s.length - 1, 1), 5); p = shapely.get_coordinates(shapely.line_interpolate_point(s, d)); q = shapely.get_coordinates(shapely.line_interpolate_point(s, d + .5))
+        P.append(p); Tn.append(unit(q - p)); O.append(np.full(len(d), {"yes": 1, "-1": -1}.get(one, 0)))
+    db.close(); return np.vstack(P), np.vstack(Tn), np.concatenate(O)
+
+
+def osm_oneway(lines, guess):
+    """Driving direction from the local OSM cut: +1 / -1 along / against the BDOT line, 0 two-way; the old guess stays where OSM has no matching road."""
+    P, Tn, O = osm_points(); tree = cKDTree(P); out = np.array(guess); n = [0, 0, 0]
+    for i, l in enumerate(lines):
+        s = LineString(l); d = np.arange(min(3, s.length / 2), s.length, 8); p = shapely.get_coordinates(shapely.line_interpolate_point(s, d)); t = unit(shapely.get_coordinates(shapely.line_interpolate_point(s, np.minimum(d + .5, s.length))) - shapely.get_coordinates(shapely.line_interpolate_point(s, d - .3))); v = []
+        for a, near in enumerate(tree.query_ball_point(p, 9)):
+            near = [b for b in near if abs(t[a] @ Tn[b]) > .9]
+            if near: b = min(near, key=lambda b: np.hypot(*(P[b] - p[a]))); v.append(O[b] * np.sign(t[a] @ Tn[b]))
+        if len(v) >= max(1, len(d) * .4): k = float(np.mean(v)); new = int(np.sign(k)) if abs(k) > .5 else 0; n[0] += 1; n[1] += new != guess[i]; n[2] += new * guess[i] < 0; out[i] = new
+    log("OSM directions: lines", len(lines), "matched", n[0], "changed", n[1], "of these reversed", n[2], "one-way now", int((out != 0).sum())); return out
+
+
 class Heights:
     def __init__(s):
         t = np.load(D / "terrain.npz"); s.dem, s.step, s.h, s.c = t["dem"], float(t["step"]), float(t["half"]), t["centre"]
@@ -68,11 +95,14 @@ class Heights:
         return z.reshape(shape)
 
 
+WAY = {}
+
+
 def network():
     rows = [r for r in layer("SKJZ_L", "KLASADROGI, SZEROKOSCNAWIERZCHNI, POLOZENIE, IDENTYFIKATORULIC, KATEGORIAISTNIENIA", R) if r[5] == "eksploatowany"]
     main_ = [r for r in rows if r[1] in SPEED]; lines = [r[0] for r in main_]; big = [r[1] in list(SPEED)[:3] for r in main_]
-    way = oneway(lines, [r[4] if b else None for r, b in zip(main_, big)], 5.5, 42)
-    E = []                                                                    # directed edges
+    way = oneway(lines, [r[4] if b else None for r, b in zip(main_, big)], 5.5, 42); way = osm_oneway(lines, way)
+    WAY.update({l.tobytes(): int(k) for l, k in zip(lines, way)}); E = []                                                                    # directed edges
     for (l, cls, w, pos, street, _), k in zip(main_, way):
         w = w or 6.; under = bool(pos and pos.startswith("pod")); L = float(np.hypot(*np.diff(l, axis=0).T).sum())
         if L < 1: continue
@@ -164,14 +194,14 @@ def trams(H):
 
 
 def parked(rows, H):
-    out = []
+    out = []; inner = [r[0] for r in rows if r[1] == "droga wewnętrzna"]; WAY.update({l.tobytes(): int(k) for l, k in zip(inner, osm_oneway(inner, [0] * len(inner)))})
     for l, cls, w, pos, *_ in rows:
         if cls not in ("droga lokalna", "droga dojazdowa", "droga wewnętrzna") or (pos and pos.startswith("pod")): continue
         s = LineString(l); w = w or 5.
         for side in (-1, 1):
             if rng.random() < .4: continue
             for d in np.arange(9, s.length - 9, 6.1):
-                if rng.random() < .55: p, q = np.array(s.interpolate(d).coords[0]), np.array(s.interpolate(d + 1).coords[0]); u = q - p; o = side * (w / 2 + .75); out.append((p[0] - u[1] * o, p[1] + u[0] * o, math.atan2(u[1], u[0]) + (math.pi if side > 0 else 0)))
+                if rng.random() < .55: p, q = np.array(s.interpolate(d).coords[0]), np.array(s.interpolate(d + 1).coords[0]); u = q - p; o = side * (w / 2 + .75); out.append((p[0] - u[1] * o, p[1] + u[0] * o, math.atan2(u[1], u[0]) + (math.pi if (WAY.get(l.tobytes(), 0) or -side) < 0 else 0)))
     return np.array(out)
 
 
@@ -211,7 +241,7 @@ def moving():
     for i, name in enumerate(("car", "suv", "van", "bus")): m = kind == i; out[name] = np.concatenate([q[:, m], z[:, m, None], yaw[:, m, None]], 2).astype(np.float32)
     t = trams(H)
     if t: out["tram"] = np.concatenate([t[0], H(t[0][..., 0], t[0][..., 1])[..., None], t[1][..., None]], 2).astype(np.float32)
-    p = parked(rows, H); out["parked"] = np.c_[p[:, :2], H(p[:, 0], p[:, 1]), p[:, 2]].astype(np.float32); np.savez(D / "traffic.npz", key=KEY, region=(CX0, CY0, R), **out); log({k: v.shape for k, v in out.items()})
+    p = parked(rows, H); out["parked"] = np.c_[p[:, :2], H(p[:, 0], p[:, 1]), p[:, 2]].astype(np.float32); np.savez(D / "traffic_v2.npz", key=KEY, region=(CX0, CY0, R), **out); log({k: v.shape for k, v in out.items()})
 
 
 def photos():

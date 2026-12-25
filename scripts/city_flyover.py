@@ -192,7 +192,7 @@ def route(xy):
 
 
 def vehicles():
-    T = np.load(D / "traffic.npz"); rng = np.random.default_rng(4)
+    T = np.load(D / "traffic_v2.npz"); rng = np.random.default_rng(4)
     def body(name):
         m, put = material(name); return put(Base_Color=attr("leaf", "Color", "INSTANCER"), Roughness=.42, Metallic=.05, Coat_Weight=.35, Coat_Roughness=.15)
     paint = body("Fly | paint"); glass = simple("Fly | car glass", (.015, .018, .022), .06); tyre = simple("Fly | tyre", (.02, .02, .02), .9); red = simple("Fly | livery red", (.42, .02, .02), .4)

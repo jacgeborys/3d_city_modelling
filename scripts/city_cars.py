@@ -1,0 +1,31 @@
+"""Cars, vans, buses and trams standing still for one aerial picture (Blender; used by city_aerials.py --real2). Data: traffic_v2.npz from city_traffic.py.
+
+Near the camera the lofted models of praga_vehicles.py, further away the simple shapes of city_flyover.py. Positions are simulated, driving sides follow OSM one-way streets.
+"""
+import bpy
+import numpy as np
+import city_flyover as F
+import praga_vehicles as V
+from city_build import D, attr, material, simple
+KINDS = {"car": (["Compact", "Saloon", "Estate"], [.42, .30, .28]), "suv": (["Crossover"], [1.]), "van": (["Panel van"], [1.])}
+
+
+def still(cam, near=420., far=5200.):
+    T = np.load(D / "traffic_v2.npz"); rng = np.random.default_rng(4); m, put = material("Fly | paint"); paint = put(Base_Color=attr("leaf", "Color", "INSTANCER"), Roughness=.35, Metallic=.15, Coat_Weight=.6, Coat_Roughness=.08)
+    glass = simple("Fly | car glass", (.015, .018, .022), .06); tyre = simple("Fly | tyre", (.02, .02, .02), .9); red = simple("Fly | livery red", (.42, .02, .02), .4); head = simple("Fly | lamp", (.6, .6, .58), .2); tail = simple("Fly | tail", (.25, .02, .02), .3)
+    for k in ("car", "suv", "van", "bus", "tram"): F.MATS[k] = [paint, glass, tyre, head, tail, red if k in ("bus", "tram") else paint]
+    colours = np.array([(.80, .80, .79), (.60, .61, .62), (.10, .10, .11), (.34, .35, .37), (.12, .20, .36), (.50, .09, .08), (.45, .40, .32), (.16, .26, .20)]); p = np.array([.22, .20, .23, .18, .07, .05, .03, .02]); Q = {k: T[k][12] for k in F.MATS}; s = T["parked"]; g = rng.choice(3, len(s), p=[.62, .30, .08])
+    for i, k in enumerate(("car", "suv", "van")): Q[k] = np.vstack([Q[k], s[g == i]])
+    n = {}
+    for k, q in Q.items():
+        c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.linalg.norm(q[:, :3] - np.array(cam), axis=1)
+        if k == "van": c = np.where(rng.random((len(q), 1)) < .6, .8, c)
+        if k in ("bus", "tram"): c = np.tile((1., .80, .10), (len(q), 1))
+        q = q + np.array([0, 0, .05, 0]); sets = [(f"{k} far", F.prototype(k, True), (d >= near * 2.5) & (d < far)), (f"{k} mid", F.prototype(k), (d >= (near if k in KINDS else 0)) & (d < near * 2.5))]
+        if k in KINDS:
+            names, w = KINDS[k]; pick = rng.choice(len(names), len(q), p=w)
+            for i, name in enumerate(names):
+                if ((d < near) & (pick == i)).any(): me = V.prototype(name, False); me.materials[0] = paint; sets.append((f"{k} {name}", bpy.data.objects.new(f"Fly | {name} prototype", me), (d < near) & (pick == i)))
+        for name, proto, mask in sets:
+            if mask.any(): F.fleet(f"Fly | {name}", proto, q[mask, :3], q[mask, 3], c[mask]); n[name] = int(mask.sum())
+    print("CARS", n, flush=True)

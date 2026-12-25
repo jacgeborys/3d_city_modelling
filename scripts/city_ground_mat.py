@@ -18,6 +18,9 @@ def sheet(name, x, y):
     n = N.node("ShaderNodeTexImage", [vec(u, v, 0.)], image=im, extension="EXTEND"); return N(n.outputs[0]), N(n.outputs[1]), N.m("MAXIMUM", (u - .5).abs(), (v - .5).abs())
 
 
+def scan(kind, x, y): return 1.                  # city_scans.py swaps in scanned surfaces
+
+
 def ground():
     m, put = material("Ground | vector"); x, y, z = split(N(N.node("ShaderNodeNewGeometry").outputs["Position"])); p = vec(x, y, 0.)
     noise = lambda s, d=3., r=.6: N(N.node("ShaderNodeTexNoise", {"Vector": p, "Scale": s, "Detail": d, "Roughness": r}).outputs[0])
@@ -27,15 +30,15 @@ def ground():
     road, pave, soft, lawn = d(R), d(P), d(S) + (mid - .5) * 1.2, d(a) + (mid - .5) * .8; on = lambda v, w=.12: ramp(v, -w, w)
     tone = ramp(lum, .03, .30, .82, 1.16)                                       # the photo keeps large light and dark areas
     green = ramp(g - N.m("MAXIMUM", r, b), .004, .022) * .9
-    grass = scale(mix(ramp(wide * .6 + mid * .4, .38, .62), (.052, .078, .024), (.105, .108, .044)), ramp(fine, .3, .7, .82, 1.16) * tone)
+    grass = scale(mix(ramp(wide * .6 + mid * .4, .38, .62), (.052, .078, .024), (.105, .108, .044)), ramp(fine, .3, .7, .82, 1.16) * tone * scan("grass", x, y))
     yard = mix(.45, scale(rich(photo, .85), .44), scale(vec(.20, .19, .172), ramp(mid, .3, .7, .85, 1.12) * tone))
     col = mix(green, yard, grass); col = mix(on(lawn, .3), col, grass)
     earth = scale(vec(.255, .212, .150), ramp(fine, .3, .7, .88, 1.1) * tone); col = mix(on(soft, .3), col, earth)
-    slab = scale(mix(ramp(wide, .42, .58), (.262, .250, .232), (.215, .210, .205)), ramp(fine, .3, .7, .92, 1.07) * ramp(mid, .3, .7, .90, 1.08) * tone); col = mix(on(pave), col, slab)
+    slab = scale(mix(ramp(wide, .42, .58), (.262, .250, .232), (.215, .210, .205)), ramp(fine, .3, .7, .92, 1.07) * ramp(mid, .3, .7, .90, 1.08) * tone * scan("slab", x, y)); col = mix(on(pave), col, slab)
     c_, s_ = .932, .3624; u, v = (x * c_ + y * s_) / 6, (y * c_ - x * s_) / 6; tint, _ = C.rand(u.floor(), v.floor(), 1.); joint = N.m("MINIMUM", N.m("PINGPONG", u, .5), N.m("PINGPONG", v, .5)); big = ramp(pave, 5., 6.5)
     col = scale(col, mix_f(big, 1., ramp(joint, .015, .03, .72, 1.) * ramp(tint, 0., 1., .84, 1.0)))      # large squares: 6 m panels along the street grid (invented)
     patch = N(N.node("ShaderNodeTexVoronoi", {"Vector": p, "Scale": .045}).outputs["Color"]); q = split(patch)[0]
-    tar = scale(mix(ramp(wide, .4, .6), (.082, .084, .089), (.108, .108, .109)), ramp(fine, .3, .7, .94, 1.06) * ramp(mid, .3, .7, .86, 1.12) * ramp(q, 0., 1., .90, 1.08) * ramp(road, 0., .7, .80, 1.)); col = mix(on(road + .20, .06), col, (.33, .325, .31)); col = mix(on(road, .06), col, tar)      # pale kerb round the asphalt
+    tar = scale(mix(ramp(wide, .4, .6), (.082, .084, .089), (.108, .108, .109)), ramp(fine, .3, .7, .94, 1.06) * ramp(mid, .3, .7, .86, 1.12) * ramp(q, 0., 1., .90, 1.08) * ramp(road, 0., .7, .80, 1.) * scan("tar", x, y)); col = mix(on(road + .20, .06), col, (.33, .325, .31)); col = mix(on(road, .06), col, tar)      # pale kerb round the asphalt
     return put(Base_Color=col, Roughness=.94 - on(road) * ramp(mid, .35, .65, .10, .34), Emission_Color=scale(mix(1., col, C.SODIUM, "MULTIPLY"), C.lampglow(x, y) * night() * .80), Emission_Strength=1.)
 
 
