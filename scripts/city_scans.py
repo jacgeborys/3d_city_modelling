@@ -29,7 +29,26 @@ GROUND = {"tar": ("Asphalt022", 7., 1.0), "slab": ("PavingStones115A", 3., .35),
 
 
 def use(ground):
-    C.scan = wall; ground.scan = lambda k, x, y: scan(GROUND[k][0], x, y, *GROUND[k][1:])
+    C.CLOSE = True; C.scan = wall; ground.scan = lambda k, x, y: scan(GROUND[k][0], x, y, *GROUND[k][1:])
+
+
+def glass():
+    """Tower glass, after city_real.apply(): every pane leans a little and differs in tone; large blank walls get a pane grid (invented: 1.4 m x 3.6 m with a spandrel band)."""
+    blank = ("City | Rondo glass", "R1 | unresolved glass", "R1 lifts | backing", "Unverified glass", "R1 | shadow box"); n = []
+    for m in bpy.data.materials:
+        if not m.use_nodes: continue
+        name = m.name; grid = name.startswith(blank); real = name.startswith(("R1 | coated", "R1 lifts | glazing", "LM | pane", "Q22 | September | Solar glass", "Q22 | September | Backpainted"))
+        b = next((q for q in m.node_tree.nodes if q.type == "BSDF_PRINCIPLED"), None)
+        if not b or not (grid or real): continue
+        t = N.tree = m.node_tree; g = N.node("ShaderNodeNewGeometry"); x, y, z = split(N(g.outputs["Position"])); nx, ny, nz = split(N(g.outputs["True Normal"])); h = x * ny * -1 + y * nx; side = nz.abs() < .5
+        u, v = h / 1.4, z / 3.6; a, tint = C.rand(u.floor(), v.floor(), (nx * 4 + ny * 9).floor()); f, _ = C.rand(v.floor(), 3., 1.); c = b.inputs["Base Color"]; old = N(c.links[0].from_socket) if c.is_linked else vec(*c.default_value[:3])
+        r1 = name.startswith(("R1", "City | Rondo")); col = N(N.node("ShaderNodeVectorMath", [old, (1.30, 1.00, .84) if r1 else (1., 1., 1.)], operation="MULTIPLY").outputs[0]); col = scale(col, ramp(a, 0., 1., .72, 1.30) * ramp(f, 0., 1., .90, 1.10))
+        if grid:
+            band = (v.fract() < .27) * side; joint = (((u.fract() < .045) + (v.fract() < .02) + ((v.fract() - .27).abs() < .012)) > .5) * side
+            col = mix(band * .75, mix(side, old, scale(vec(.062, .100, .108), ramp(a, 0., 1., .70, 1.25))), (.088, .122, .125)); col = mix(joint * .85, col, (.035, .042, .045)); t.links.new((.10 + band * .16 + joint * .4 + (1 - side) * .5).s, b.inputs["Roughness"]); t.links.new((side * .5 * (1 - joint)).s, b.inputs["Metallic"])
+        lean = scale(N(N.node("ShaderNodeVectorMath", [tint, (.5, .5, .5)], operation="SUBTRACT").outputs[0]), side * .018); wave = N(N.node("ShaderNodeTexNoise", {"Vector": N(g.outputs["Position"]), "Scale": .35, "Detail": 1.}).outputs[1]); wave = scale(N(N.node("ShaderNodeVectorMath", [wave, (.5, .5, .5)], operation="SUBTRACT").outputs[0]), side * .012)
+        nn = N(N.node("ShaderNodeVectorMath", [C.addc(C.addc(N(g.outputs["Normal"]), lean), wave)], operation="NORMALIZE").outputs[0]); t.links.new(nn.s, b.inputs["Normal"]); t.links.new(col.s, c); n.append(name)
+    print("GLASS", len(n), n, flush=True)
 
 
 def sky(w, haze, az, gain=1.3, sun_u=.5951):

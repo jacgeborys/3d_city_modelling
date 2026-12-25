@@ -163,6 +163,9 @@ SODIUM = (1., .60, .28)
 def shade(dist): return 1.                       # city_real.py swaps in contact shade
 
 
+CLOSE = False                                    # city_scans.py: frames, sills, blinds, panel joints and drainpipes for close views
+
+
 def scan(u, z, colour): return 1.             # city_scans.py swaps in scanned plaster and brick
 
 
@@ -212,6 +215,13 @@ def facade():
     louvre = scale(mix(ends < edge, scale(wall, .72), post), 1 - .25 * ((v * 9).fract() < .4) * (ends > edge))
     body = mix(solid, body, louvre)
     body = mix(frame * .8, body, mix(rcol > .8, (.72, .71, .68), scale(wall, .4)))
+    if CLOSE:                                                                # invented, but typical for Warsaw: white PVC frames, tin sills, prefab panel joints
+        old = (1 - glassy) * (1 - shed) * has; white, _ = rand(seed * 211, 8., 4.); below = .54 - wh * .5
+        body = mix(frame * old * (white < .72) * .85, body, (.70, .70, .68))
+        body = mix(old * upper_wall(v, floors) * (1 - win) * (du < ww * .5 + .05) * (fv > below - .035) * (fv < below) * .8, body, scale(wall, 1.18))
+        body = scale(body, 1 - .22 * old * (1 - win) * (du < ww * .5 + .05) * (fv > below - .085) * (fv < below - .035))      # shadow and dirt under the sill
+        joint = (((fu < .035 / bay) + (fv < .012)) > .5) * (1 - win) * old * (floors > 8.5); body = scale(body, 1 - .38 * joint)
+        pipe = ((cu / 7 + seed).fract() < 1 / 7) * (fu < .13 / bay) * old * (floors < 8.5) * (1 - win); body = mix(pipe * .8, body, scale(wall, .50))
     # shade under the lintel gives the windows depth without geometry
     lintel = ramp(fv - .54, wh * .5 - .16, wh * .5, 1., .45)
     curtain = (r1 > .62) * (1 - glassy) * (1 - ground) * .5
@@ -219,6 +229,8 @@ def facade():
     pic = mix(curtain, mix(pale, scale(glass, ramp(r1, 0., 1., .95, 1.05)), wall), (.42, .39, .34))
     pic = scale(pic, lintel * mix_f(glassy, ramp(r2, 0., 1., .7, 1.3), ramp(r2, 0., 1., .94, 1.06)))
     pic = mix((1 - glassy) * (1 - ground) * ramp(r2, 0., 1., .10, .42), pic, (.17, .19, .215))      # net curtains and sky in ordinary windows: never plain black
+    if CLOSE:
+        drop, _ = rand(cu + seed * 77, cv, 31.); blind = old * (drop < .42) * (1 - ground) * (fv > .54 + wh * .5 - wh * (.15 + drop * 1.6)); pic = mix(blind * .8, pic, mix(r1, (.56, .53, .47), (.36, .37, .38)))
     base = mix(pane, body, pic)
     # lit windows
     share = lit * .62 * ramp(rfl * rfl, 0., 1., .25, 2.3); share = share + glassy * (rfl > .86) * .25 + ground * .5
@@ -234,6 +246,9 @@ def facade():
     nrm = N(N.node("ShaderNodeVectorMath", [addc(N(geo.outputs["Normal"]), lean)], operation="NORMALIZE").outputs[0])
     return put(Base_Color=base, Roughness=mix_f(pane, .85, .10), Metallic=pane * shine * (1 - pale * .6), Normal=nrm,
                Emission_Color=addc(glow, lamp), Emission_Strength=1.)
+
+
+def upper_wall(v, floors): return (v > 1.) * (v < floors - .1)
 
 
 def mix_f(f, a, b): return f * (b - a) + a

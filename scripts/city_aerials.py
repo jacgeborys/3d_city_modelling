@@ -1,7 +1,7 @@
 """Aerial stills of the whole city in daylight, one Blender run for all views (Blender 5.2).
 
   blender -b output/Warsaw_city_v5.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--real2] [--fog .45] [--ao 0] [--aodist 12]
-Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/renders/TAG/SHOT.png
+Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/renders/TAG_SHOT.png
 """
 import sys, time
 from pathlib import Path
@@ -23,7 +23,7 @@ if REAL2: import city_scans; city_scans.use(city_ground_mat)
 for o in [o for o in bpy.data.objects if o.type == "LIGHT"]: bpy.data.objects.remove(o)
 F.swap("City | ground", city_ground_mat.ground()); city_ground_mat.marks(); city_ground_mat.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck())
 bpy.data.objects.remove(bpy.data.objects["City | beyond"])      # its far edge drew a line on the horizon; the hazy sky below the horizon does the same job
-P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); city_special.apply(); city_real.apply(); print("AIR materials", round(time.time() - t0), flush=True)
+P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); city_special.apply(); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
 cars = F.vehicles() if "--cars" in C.argv else None
 if not cars: bpy.data.objects.remove(bpy.data.objects["City | cars"])
 one = opt("--shots", "").split(",")
@@ -45,9 +45,9 @@ if "--probe" in C.argv:                                                         
             h = sc.ray_cast(dg, Vector((820 + i - (j + 30) * .39, j, 6)), d); 
             if h[0]: n[h[4].name, round(h[1].x, -1), round(h[1].y, -1), round(h[1].z, -1)] += 1
     print("AIR probe", n.most_common(25), flush=True)
-out = C.ROOT / "output/renders" / C.TAG; out.mkdir(parents=True, exist_ok=True); print("AIR ready", round(time.time() - t0), flush=True)
+out = C.ROOT / "output/renders"; out.mkdir(parents=True, exist_ok=True); print("AIR ready", round(time.time() - t0), flush=True)
 for k in opt("--shots", ",".join(SHOTS)).split(","):
     s = time.time(); p, a, lens = SHOTS[k]; cam.location = p; cam.rotation_euler = (Vector(a) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; sc.frame_set(1); F.light(0., 3., w, sun, comp, p)
     if cars: F.pose(cars, 3.)
     for q in ("thin", "ground"): comp.nodes[q].outputs[0].default_value *= float(opt("--fog", .45))
-    r.filepath = str(out / f"{k}.png"); bpy.ops.render.render(write_still=True); print("AIR", k, round(time.time() - s), "s", flush=True)
+    r.filepath = str(out / f"{C.TAG}_{k}.png"); bpy.ops.render.render(write_still=True); print("AIR", k, round(time.time() - s), "s", flush=True)
