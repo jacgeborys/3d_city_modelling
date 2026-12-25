@@ -15,6 +15,7 @@ from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import distance_transform_edt, map_coordinates
 from scipy.spatial import Delaunay
 ROOT = Path(__file__).resolve().parents[1]; D = ROOT / "data/work/city"; A = ROOT / "data/work/auto"; T0 = time.time(); TOL = .40; CELL = .5
+LOOSE, SHARE = 1., .60                                                         # plane tolerance factor and least share of a roof on planes (city_oldtown_roofs.py relaxes both)
 SKIP = {84204, 150282}                                                          # church of the Holy Trinity and MSN: modelled by hand in city_special.py
 log = lambda *a: print(f"[{time.time() - T0:4.0f}s]", *a, flush=True)
 P = json.loads((A / "prep.json").read_text())["dsm"]; X0, Y1 = P["x0"], P["y1"]
@@ -62,12 +63,12 @@ def planes(f, gx, gy, core, rng):
     for _ in range(16):
         q = np.flatnonzero(free & er)
         if len(q) < 24: break
-        c = q[rng.integers(len(q), size=26)]; a, b = np.clip(A.flat[c], -1.7, 1.7), np.clip(B.flat[c], -1.7, 1.7); d = M.flat[c] - a * x.flat[c] - b * y.flat[c]; u = np.flatnonzero(free); u_ = u if len(u) < 2500 else u[rng.integers(len(u), size=2500)]; e = np.abs(np.outer(a, x.flat[u_]) + np.outer(b, y.flat[u_]) + d[:, None] - f.flat[u_]); i = int((e < .28).sum(1).argmax()); g = np.array([a[i], b[i], d[i]])
+        c = q[rng.integers(len(q), size=26)]; a, b = np.clip(A.flat[c], -1.7, 1.7), np.clip(B.flat[c], -1.7, 1.7); d = M.flat[c] - a * x.flat[c] - b * y.flat[c]; u = np.flatnonzero(free); u_ = u if len(u) < 2500 else u[rng.integers(len(u), size=2500)]; e = np.abs(np.outer(a, x.flat[u_]) + np.outer(b, y.flat[u_]) + d[:, None] - f.flat[u_]); i = int((e < .28 * LOOSE).sum(1).argmax()); g = np.array([a[i], b[i], d[i]])
         for _ in range(2):
-            m = free & (np.abs(g[0] * x + g[1] * y + g[2] - f) < .32)
+            m = free & (np.abs(g[0] * x + g[1] * y + g[2] - f) < .32 * LOOSE)
             if m.sum() < 16: break
             g = np.linalg.lstsq(np.c_[x[m], y[m], np.ones(m.sum())], f[m], rcond=None)[0]
-        m = cv2.morphologyEx((free & (np.abs(g[0] * x + g[1] * y + g[2] - f) < .35)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); n, l, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); hit = False
+        m = cv2.morphologyEx((free & (np.abs(g[0] * x + g[1] * y + g[2] - f) < .35 * LOOSE)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); n, l, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); hit = False
         for j in range(1, n):
             if st[j, 4] >= 32:                                                  # 8 m2
                 v = l == j; z = np.linalg.lstsq(np.c_[x[v], y[v], np.ones(v.sum())], f[v], rcond=None)[0]
@@ -80,7 +81,7 @@ def planes(f, gx, gy, core, rng):
 def faceted(poly, core, f, gx, gy, lo, rng):
     """Crisp roof: one polygon per plane, lifted onto it, with a vertical edge down to the old level."""
     lab, co = planes(f, gx, gy, core, rng)
-    if len(co) == 0 or (lab >= 0).sum() < .60 * core.sum(): return None
+    if len(co) == 0 or (lab >= 0).sum() < SHARE * core.sum(): return None
     i = distance_transform_edt(lab < 0, return_indices=True)[1]; lab = lab[i[0], i[1]]; n = len(co)      # chimneys, units and edges join the nearest face
     if n > 1: vote = np.stack([cv2.boxFilter((lab == j).astype(np.float32), -1, (5, 5)) for j in range(n)]); lab = vote.argmax(0)
     V, T, W, k = [], [], [], 0; ox, oy = gx[0, 0], gy[0, 0]

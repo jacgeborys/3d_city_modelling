@@ -9,6 +9,7 @@ from mathutils import Vector
 
 FIELD = {"FLOAT_COLOR": ("color", 4, np.float32), "FLOAT_VECTOR": ("vector", 3, np.float32), "FLOAT2": ("vector", 2, np.float32), "FLOAT": ("value", 1, np.float32), "INT": ("value", 1, np.int32), "BOOLEAN": ("value", 1, bool)}
 FAR = {"City | detail boxes": 3000., "City | lamps": 1500.}                     # metres from the camera
+HIGH = {"City | detail boxes": 1200., "City | trim": 2000., "City | lamps": 1200.}      # cameras above 350 m: thinner than a pixel beyond this, whatever the length
 
 
 def get(c, k, n, t): a = np.empty(len(c) * n, t); c.foreach_get(k, a); return a.reshape(-1, n) if n > 1 else a
@@ -30,12 +31,12 @@ def subset(me, test):
 
 
 def view(p, aim, lens, sensor=36., aspect=16 / 9, pad=300.):
-    r = np.array((Vector(aim) - Vector(p)).to_track_quat("-Z", "Y").to_matrix()); p = np.array(p); tx = sensor / 2 / lens; ty = tx / aspect; total = left = 0
+    r = np.array((Vector(aim) - Vector(p)).to_track_quat("-Z", "Y").to_matrix()); p = np.array(p); tx = sensor / 2 / lens; ty = tx / aspect; total = left = 0; high = p[2] > 350; limit = HIGH if high else FAR
     def sees(c, far=1e9, more=0., size=None): q = (c - p) @ r; d = -q[:, 2]; g = np.maximum(d, 0); w = pad + more; return (d > -w) & ((d < far) | (False if size is None else size > d * .0015)) & (abs(q[:, 0]) < tx * g + w) & (abs(q[:, 1]) < ty * g + w)
     for o in list(bpy.data.objects):
         if o.type != "MESH" or not len(o.data.vertices) or "prototype" in o.name or o.hide_render: continue
         if o.name.startswith(("City |", "Real |")) and o.name != "City | ground" and len(o.data.vertices) > 5000:
-            old = o.data; new, a, b = subset(old, lambda c, size: sees(c, FAR.get(o.name, 1e9), 0., size)); total += a; left += b; name = old.name; o.data = new
+            old = o.data; new, a, b = subset(old, lambda c, size: sees(c, limit.get(o.name, 1e9), 0., None if high else size)); total += a; left += b; name = old.name; o.data = new
             if not old.users: bpy.data.meshes.remove(old)
             new.name = name
         elif not o.name.startswith(("City |", "Real |")):

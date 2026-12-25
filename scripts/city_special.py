@@ -35,15 +35,17 @@ def photo(x, y):
 
 def roof_mat():
     m, put = material("Real | lidar roof"); x, y, z = split(N(N.node("ShaderNodeNewGeometry").outputs["Position"])); c = C.rich(photo(x, y), .95); g = split(c)[1]; f = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x, y, z), "Scale": .5, "Detail": 5.}).outputs[0])
-    return put(Base_Color=scale(c, ramp(g, .05, .50, .50, .42) * ramp(f, .3, .7, .88, 1.10)), Roughness=.8)
+    c = scale(c, ramp(g, .05, .50, .50, .42) * ramp(f, .3, .7, .88, 1.10)); own = C.attr("tint", "Color"); r = split(own)[0]      # Old Town: clean tile or sheet metal in the colour of each roof instead of the blurred photo
+    p = N(N.node("ShaderNodeTexNoise", {"Vector": vec(x, y, z), "Scale": 2.2, "Detail": 3.}).outputs[0]); tile = scale(own, ramp(f, .3, .7, .74, 1.24) * ramp(p, .3, .7, .80, 1.18) * (1 - .20 * ((z * 3.4).fract() < .24)))
+    return put(Base_Color=mix(r > .001, c, tile), Roughness=.8)
 
 
 def roofs(m):
-    Z = np.load(D / "lidar_roofs.npz"); key = lambda c: set(map(tuple, np.round(c * 20).astype(int).tolist())); gone = key(Z["gone"]); seen = set()
+    Z = np.load(D / ("lidar_roofs_v2.npz" if (D / "lidar_roofs_v2.npz").exists() else "lidar_roofs.npz")); key = lambda c: set(map(tuple, np.round(c * 20).astype(int).tolist())); gone = key(Z["gone"]); seen = set()
     def hit(c): q = [tuple(k) for k in np.round(c * 20).astype(int).tolist()]; h = np.fromiter((k in gone for k in q), bool, len(q)); seen.update(k for k, j in zip(q, h) if j); return h
     n = sink(hit, ("City | roofs",)); ok = np.zeros(Z["gi"].max() + 1, bool); ok[Z["gi"][[tuple(q) in seen for q in np.round(Z["gone"] * 20).astype(int).tolist()]]] = True      # buildings replaced by a landmark have no old roof: skip them
     old = set(map(tuple, np.round(Z["parts"][:, :2] * 20).astype(int).tolist())); top = float(Z["parts"][:, 2].min()); low = sink(lambda c: (c[:, 2] > top) & np.fromiter((tuple(q) in old for q in np.round(c[:, :2] * 20).astype(int).tolist()), bool, len(c)), ("City | walls", "City | trim", "City | detail boxes")); print("SPECIAL old gables and chimneys", low, "of", len(Z["parts"]))
-    t = Z["t"][ok[Z["ti"]]]; C.mesh("Real | lidar roofs", Z["v"], np.full(len(t), 3), t, [m]); w = Z["w"][ok[Z["wi"]]]; o = C.mesh("Real | roof edges", w.reshape(-1, 3), np.full(len(w), 4), mats=[bpy.data.materials["City | detail"]]); C.face_attr(o, "tone", Z["wc"][ok[Z["wi"]]], True); print("SPECIAL roofs: old polygons", n, "of", len(gone), "roofs skipped", int((~ok).sum()), "new triangles", len(t), flush=True)
+    t = Z["t"][ok[Z["ti"]]]; r = C.mesh("Real | lidar roofs", Z["v"], np.full(len(t), 3), t, [m]); C.face_attr(r, "tint", Z["tint"][ok[Z["ti"]]] if "tint" in Z.files else np.zeros((len(t), 3)), True); w = Z["w"][ok[Z["wi"]]]; o = C.mesh("Real | roof edges", w.reshape(-1, 3), np.full(len(w), 4), mats=[bpy.data.materials["City | detail"]]); C.face_attr(o, "tone", Z["wc"][ok[Z["wi"]]], True); print("SPECIAL roofs: old polygons", n, "of", len(gone), "roofs skipped", int((~ok).sum()), "new triangles", len(t), flush=True)
 
 
 def finish(m, name):

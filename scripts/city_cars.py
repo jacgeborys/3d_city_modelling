@@ -16,6 +16,10 @@ def still(cam, near=420., far=5200.):
     for k in ("car", "suv", "van", "bus", "tram"): F.MATS[k] = [paint, glass, tyre, head, tail, red if k in ("bus", "tram") else paint]
     colours = np.array([(.80, .80, .79), (.60, .61, .62), (.10, .10, .11), (.34, .35, .37), (.12, .20, .36), (.50, .09, .08), (.45, .40, .32), (.16, .26, .20)]); p = np.array([.22, .20, .23, .18, .07, .05, .03, .02]); Q = {k: T[k][12] for k in F.MATS}; s = T["parked"]; g = rng.choice(3, len(s), p=[.62, .30, .08])
     for i, k in enumerate(("car", "suv", "van")): Q[k] = np.vstack([Q[k], s[g == i]])
+    def within(P, q): a = np.array(P, float); b = np.roll(a, -1, 0); x, y = q[:, :1], q[:, 1:2]; return ((((a[:, 1] > y) != (b[:, 1] > y)) & (x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / (b[:, 1] - a[:, 1] + 1e-12) + a[:, 0])).sum(1) % 2).astype(bool)
+    squares = ([(955, 1560), (1052, 1560), (1052, 1640), (1040, 1712), (1012, 1735), (995, 1700), (955, 1665)], [(905, 1828), (957, 1880), (905, 1937), (850, 1885)])      # Castle Square and the Old Town market: no cars
+    town = [(1040, 1690), (1075, 1800), (1000, 1960), (900, 2010), (790, 1890), (930, 1660)]                                                                                        # the walled town: residents only, about a quarter
+    for k, q in Q.items(): Q[k] = q[~np.any([within(s, q[:, :2]) for s in squares], 0) & ~(within(town, q[:, :2]) & (rng.random(len(q)) > .25))]
     n = {}
     for k, q in Q.items():
         c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.linalg.norm(q[:, :3] - np.array(cam), axis=1)

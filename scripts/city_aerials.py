@@ -13,24 +13,24 @@ import city_ground_mat, city_palace_top, city_real, city_special, city_cull
 C, sc, opt = F.C, F.sc, F.opt
 SHOTS = {  # position, aim, lens
     "palace": ((1080, -760, 330), (540, -90, 40), 30), "defilad": ((1030, -430, 260), (610, -90, 55), 25), "rondo": ((190, -230, 210), (10, 0, 0), 28), "saski": ((1000, 330, 250), (720, 900, 0), 30),
-    "centre": ((2100, -1500, 620), (450, 0, 0), 32), "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35), "river": ((4350, 1250, 470), (1000, 170, -40), 34), "trinity": ((985, 545, 95), (893, 642, 20), 40), "msn": ((655, -95, 60), (740, 25, 6), 32), "skysawa": ((330, 330, 190), (135, 97, 78), 32), "muranow": ((520, 1250, 240), (100, 1750, 0), 30), "down": ((620, -420, 700), (620, -400, 0), 32)}
+    "centre": ((2100, -1500, 620), (450, 0, 0), 32), "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35), "river": ((4350, 1250, 470), (1000, 170, -40), 34), "trinity": ((985, 545, 95), (893, 642, 20), 40), "msn": ((655, -95, 60), (740, 25, 6), 32), "skysawa": ((330, 330, 190), (135, 97, 78), 32), "muranow": ((520, 1250, 240), (100, 1750, 0), 30), "stadium": ((2960, 420, 135), (3215, 800, -8), 32), "castle": ((880, 1520, 85), (1010, 1735, 2), 28), "market": ((1010, 1960, 95), (915, 1800, -4), 28), "down": ((620, -420, 700), (620, -400, 0), 32)}
 DAY = (0., 43., 148., 7.6, (1, .95, .89), .30, (.46, .58, .76), ((.46, .58, .76), (.34, .50, .78), (.17, .34, .70), (.07, .17, .45)), (1.05, 1.05, 1.08), .05)
 
 if float(opt("--fog", .45)) > 1: DAY = (*DAY[:3], 8.4, *DAY[4:6], (.60, .67, .76), ((.60, .67, .76), (.42, .55, .77), *DAY[7][2:]), *DAY[8:])      # misty day: paler, greyer air
 
 t0 = time.time(); REAL2 = "--real2" in C.argv      # full crowns, scanned surfaces, photographed sky, traffic
-if REAL2: import city_scans; city_scans.use(city_ground_mat)
+if REAL2: import city_scans, city_oldtown; city_scans.use(city_ground_mat)
 for o in [o for o in bpy.data.objects if o.type == "LIGHT"]: bpy.data.objects.remove(o)
 F.swap("City | ground", city_ground_mat.ground()); city_ground_mat.marks(); city_ground_mat.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck())
 bpy.data.objects.remove(bpy.data.objects["City | beyond"])      # its far edge drew a line on the horizon; the hazy sky below the horizon does the same job
-P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); city_special.apply(); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
+P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); REAL2 and city_oldtown.clear(); city_special.apply(); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
 cars = F.vehicles() if "--cars" in C.argv else None
 if not cars: bpy.data.objects.remove(bpy.data.objects["City | cars"])
 one = opt("--shots", "").split(",")
 if REAL2:
-    import city_trees, city_cars
+    import city_trees, city_cars, city_stadium
     assert len(one) == 1 and one[0], "--real2 needs one shot per run: details follow the camera"
-    city_trees.build(SHOTS[one[0]][0]); city_cars.still(SHOTS[one[0]][0])
+    city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_trees.build(SHOTS[one[0]][0]); city_cars.still(SHOTS[one[0]][0])
 w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12))
 if REAL2: city_scans.sky(w, DAY[6], DAY[2])
 if len(one) == 1 and one[0]: city_cull.view(*SHOTS[one[0]])                      # a single view: leave out what it cannot see
