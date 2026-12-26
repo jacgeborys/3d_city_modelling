@@ -24,6 +24,7 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - Stadium and Old Town (note 29): `oblique_area.py` (py -3.8, fetch and rectified views of 2022 obliques), `city_stadium.py`, `city_oldtown.py` (Blender, used by `city_aerials.py --real2`), `city_oldtown_roofs.py` (py -3.8, lidar_roofs_v2.npz).
 - Old Town market and Castle Square (notes 30, 31): `city_market_data.py` (py -3.8, market.json, facade photo sheets), `city_market.py` (Blender: 49 houses incl. Castle Square, St Anne's, mermaid; used by `city_aerials.py --real2`).
 - Colours and film (note 32): `city_wall_colours.py` (py -3.8, wall_colours.npz from obliques), `city_colours.py` (Blender, wall tones, part of --real2), `city_film.py` + `city_film.sh` (camera path, frames, encoding -> output/film/TAG.mp4).
+- W-Z route (note 33): `city_wz_data.py` (py -3.8, LiDAR ground patch wz.npz), `city_wz.py` (Blender: tunnel, portals, viaduct, bridge, vehicle heights; part of --real2).
 - `city_real.py` realism pass on the open city scene (leafy trees, contact shade, plaster, roof plant, dark tower glass, Palace spire). used by <- city_flyover, city_ref_render.
 - `ref_photos.py` finds and downloads Commons reference photos with credits. `ref_cameras.py` solves their cameras from tower tops. `city_ref_render.py` Blender: same camera and similar light. `ref_sheet.py` photo next to render, with tone numbers.
 - `city_shots.sh` renders stills of a saved city, one process per shot; `ram_guard.py` kills a command under 1.5 GB free RAM.

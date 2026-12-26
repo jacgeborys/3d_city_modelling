@@ -9,7 +9,8 @@ import numpy as np
 from mathutils import Quaternion, Vector
 import city_flyover as F
 FPS = 24; LENS = 32; AT = []      # AT: chosen frames only (--at 1,96)
-FILMS = {"castle": (12., np.array([      # seconds, position, aim
+FILMS = {"bridge": (16., np.array([(0., 1730, 2120, 118, 1080, 1560, -15), (5.6, 1560, 1935, 98, 1070, 1570, -14), (10.8, 1420, 1790, 84, 1050, 1565, -12), (16., 1290, 1672, 70, 1020, 1548, -8)], float)),
+    "castle": (12., np.array([      # seconds, position, aim
 (0., 1668, 2035, 158, 965, 1445, -6), (4., 1580, 1960, 136, 972, 1452, -5), (8., 1488, 1880, 115, 970, 1445, 1), (12., 1395, 1790, 98, 940, 1400, 8)], float))}
 
 

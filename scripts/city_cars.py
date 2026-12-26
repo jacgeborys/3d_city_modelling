@@ -23,6 +23,7 @@ def still(cam, near=420., far=5200., film=False):
     for k, q in Q.items(): Q[k] = q[~np.any([within(s, q[:, :2]) for s in squares], 0) & ~(within(town, q[:, :2]) & (rng.random(len(q)) > .25))]
     if film:                                                                    # the same vehicles through time; the parked ones do not move
         for k in Q: K = len(T[k]); ref = T[k][12]; m = np.concatenate([np.repeat(ref[None], K, 0) * 0 + T[k], np.repeat(s[g == ("car", "suv", "van").index(k)][None], K, 0)], 1) if k in KINDS else T[k]; w = {tuple(q): i for i, q in enumerate(m[12].tolist())}; series[k] = m[:, [w[tuple(q)] for q in Q[k].tolist()]] + np.array([0, 0, .01, 0], np.float32)
+    import city_wz; Q = {k: city_wz.height(q) for k, q in Q.items()}; series = {k: city_wz.height(q) for k, q in series.items()}
     n = {}
     for k, q in Q.items():
         c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.min([np.linalg.norm(q[:, :3] - e, axis=1) for e in cam], 0)

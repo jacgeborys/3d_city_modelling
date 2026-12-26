@@ -124,7 +124,7 @@ def river():
     n = lambda s, d, w, q: N(N.node("ShaderNodeTexNoise", {"Vector": q, "W": w, "Scale": s, "Detail": d, "Roughness": .62}, noise_dimensions="4D").outputs[0])
     gust = ramp(n(.006, 3., t * .05, vec(x + t * 6, y, 0.)), .40, .62); wave = n(.055, 5., t * .22, vec(x + t * 1.2, y + t * .5, 0.)); small = n(.45, 3., t * .7, vec(x + t * 1.5, y, 0.))
     bump = N(N.node("ShaderNodeBump", {"Strength": .24, "Distance": 1.2, "Height": wave + small * (.10 + gust * .22)}).outputs[0])
-    return put(Base_Color=(.055, .052, .038, 1), Roughness=.07 + gust * .13, Normal=bump)
+    return put(Base_Color=(.115, .096, .050, 1), Roughness=.07 + gust * .13, Normal=bump)
 
 
 def deck():
@@ -133,7 +133,7 @@ def deck():
     c = np.array(next(d for d in json.loads((D / "water.json").read_text())["decks"] if "sko-D" in d["name"] and d["river"])["c"]); a, b = c[len(c) // 4], c[-1]; t = (b - a) / np.hypot(*(b - a))
     m, put = material("Fly | bridge deck"); geo = N.node("ShaderNodeNewGeometry"); x, y, z = split(N(geo.outputs["Position"])); top = split(N(geo.outputs["True Normal"]))[2] > .9
     u = (x - a[0]) * t[0] + (y - a[1]) * t[1]; v = ((y - a[1]) * t[0] - (x - a[0]) * t[1]).abs(); here = v < 14; n = N(N.node("ShaderNodeTexNoise", {"Vector": vec(u * .15, v * 1.2, 0.), "Scale": .5, "Detail": 5.}).outputs[0])
-    road = scale(vec(.125, .125, .13), ramp(n, .3, .7, .75, 1.2)); line = ((v - 3.1).abs() < .09) * ((u / 12).fract() < .33) + ((v - 7.0).abs() < .09); road = mix(here * line * .8, road, (.55, .55, .53)); rail = ((v - 1.55).abs() - .72).abs() < .05
+    road = scale(vec(.165, .160, .150), ramp(n, .3, .7, .75, 1.2)); line = ((v - 3.1).abs() < .09) * ((u / 12).fract() < .33) + ((v - 7.0).abs() < .09); road = mix(here * line * .8, road, (.55, .55, .53)); rail = ((v - 1.55).abs() - .72).abs() < .05
     road = mix(here * rail * .6, road, (.05, .05, .055)); walk = here * (v > 7.4); road = mix(walk, road, scale(vec(.33, .32, .30), ramp(n, .3, .7, .9, 1.08))); c = mix(top, (.40, .39, .37), road)
     return put(Base_Color=c, Roughness=.8, Emission_Color=scale(mix(1., c, C.SODIUM, "MULTIPLY"), C.lampglow(x, y) * night() * .8), Emission_Strength=1.)
 

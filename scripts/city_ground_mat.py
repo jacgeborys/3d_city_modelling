@@ -58,6 +58,8 @@ def marks():
     tree = BVHTree.FromPolygons(v.reshape(-1, 3).tolist(), t.reshape(-1, 3).tolist()); M = np.load(D / "marks.npz"); q, k = M["quads"], M["kind"]; down = Vector((0, 0, -1)); z = np.empty(q.shape[:2], np.float32)
     for i, f in enumerate(q.tolist()):
         for j, (a, b) in enumerate(f): h = tree.ray_cast(Vector((a, b, 500)), down)[0]; z[i, j] = h.z if h else -999
-    ok = z.min(1) > -900; q, k, z = q[ok], k[ok], z[ok]; z += np.array([.09, .14, .05, .05])[k][:, None]
+    ok = (z.min(1) > -900) & (np.ptp(z, 1) < 1.4)      # nothing painted on a wall
+    if "wz" in o: ok &= ~__import__("city_wz").on_route(*q.mean(1).T)
+    q, k, z = q[ok], k[ok], z[ok]; z += np.array([.09, .14, .05, .05])[k][:, None]
     mats = [simple("Ground | paint", (.60, .60, .57), .7), simple("Ground | rail", (.20, .19, .18), .35, .8), simple("Ground | tram bed", (.150, .145, .138), .9), simple("Ground | ballast", (.125, .108, .092), .95)]
     ob = C.mesh("Ground | marks", np.concatenate([q, z[..., None]], 2).reshape(-1, 3), np.full(len(q), 4), mats=mats, face_mat=k.astype(np.int32)); ob.visible_shadow = False; print("GROUND marks", np.bincount(k), flush=True)
