@@ -10,8 +10,9 @@ from city_build import D, attr, material, simple
 KINDS = {"car": (["Compact", "Saloon", "Estate"], [.42, .30, .28]), "suv": (["Crossover"], [1.]), "van": (["Panel van"], [1.])}
 
 
-def still(cam, near=420., far=5200.):
-    T = np.load(D / "traffic_v2.npz"); rng = np.random.default_rng(4); m, put = material("Fly | paint"); paint = put(Base_Color=attr("leaf", "Color", "INSTANCER"), Roughness=.35, Metallic=.15, Coat_Weight=.6, Coat_Roughness=.08)
+def still(cam, near=420., far=5200., film=False):
+    """film: positions through time from traffic_film.npz; returns the fleets for city_flyover.pose()."""
+    T = np.load(D / ("traffic_film.npz" if film else "traffic_v2.npz")); fleets = {}; cam = np.atleast_2d(np.array(cam, float)); series = {}; rng = np.random.default_rng(4); m, put = material("Fly | paint"); paint = put(Base_Color=attr("leaf", "Color", "INSTANCER"), Roughness=.35, Metallic=.15, Coat_Weight=.6, Coat_Roughness=.08)
     glass = simple("Fly | car glass", (.015, .018, .022), .06); tyre = simple("Fly | tyre", (.02, .02, .02), .9); red = simple("Fly | livery red", (.42, .02, .02), .4); head = simple("Fly | lamp", (.6, .6, .58), .2); tail = simple("Fly | tail", (.25, .02, .02), .3)
     for k in ("car", "suv", "van", "bus", "tram"): F.MATS[k] = [paint, glass, tyre, head, tail, red if k in ("bus", "tram") else paint]
     colours = np.array([(.80, .80, .79), (.60, .61, .62), (.10, .10, .11), (.34, .35, .37), (.12, .20, .36), (.50, .09, .08), (.45, .40, .32), (.16, .26, .20)]); p = np.array([.22, .20, .23, .18, .07, .05, .03, .02]); Q = {k: T[k][12] for k in F.MATS}; s = T["parked"]; g = rng.choice(3, len(s), p=[.62, .30, .08])
@@ -20,9 +21,11 @@ def still(cam, near=420., far=5200.):
     squares = ([(955, 1560), (1052, 1560), (1052, 1640), (1040, 1712), (1012, 1735), (995, 1700), (955, 1665)], [(905, 1828), (957, 1880), (905, 1937), (850, 1885)])      # Castle Square and the Old Town market: no cars
     town = [(1040, 1690), (1075, 1800), (1000, 1960), (900, 2010), (790, 1890), (930, 1660)]                                                                                        # the walled town: residents only, about a quarter
     for k, q in Q.items(): Q[k] = q[~np.any([within(s, q[:, :2]) for s in squares], 0) & ~(within(town, q[:, :2]) & (rng.random(len(q)) > .25))]
+    if film:                                                                    # the same vehicles through time; the parked ones do not move
+        for k in Q: K = len(T[k]); ref = T[k][12]; m = np.concatenate([np.repeat(ref[None], K, 0) * 0 + T[k], np.repeat(s[g == ("car", "suv", "van").index(k)][None], K, 0)], 1) if k in KINDS else T[k]; w = {tuple(q): i for i, q in enumerate(m[12].tolist())}; series[k] = m[:, [w[tuple(q)] for q in Q[k].tolist()]] + np.array([0, 0, .01, 0], np.float32)
     n = {}
     for k, q in Q.items():
-        c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.linalg.norm(q[:, :3] - np.array(cam), axis=1)
+        c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.min([np.linalg.norm(q[:, :3] - e, axis=1) for e in cam], 0)
         if k == "van": c = np.where(rng.random((len(q), 1)) < .6, .8, c)
         if k in ("bus", "tram"): c = np.tile((1., .80, .10), (len(q), 1))
         q = q + np.array([0, 0, .05, 0]); sets = [(f"{k} far", F.prototype(k, True), (d >= near * 2.5) & (d < far)), (f"{k} mid", F.prototype(k), (d >= (near if k in KINDS else 0)) & (d < near * 2.5))]
@@ -31,5 +34,5 @@ def still(cam, near=420., far=5200.):
             for i, name in enumerate(names):
                 if ((d < near) & (pick == i)).any(): me = V.prototype(name, False); me.materials[0] = paint; sets.append((f"{k} {name}", bpy.data.objects.new(f"Fly | {name} prototype", me), (d < near) & (pick == i)))
         for name, proto, mask in sets:
-            if mask.any(): F.fleet(f"Fly | {name}", proto, q[mask, :3], q[mask, 3], c[mask]); n[name] = int(mask.sum())
-    print("CARS", n, flush=True)
+            if mask.any(): ob = F.fleet(f"Fly | {name}", proto, q[mask, :3], q[mask, 3], c[mask]); n[name] = int(mask.sum()); fleets[name] = (ob, series[k][:, mask] if film else None)
+    print("CARS", n, flush=True); return fleets

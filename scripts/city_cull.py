@@ -30,9 +30,11 @@ def subset(me, test):
     return new, len(f) or len(used), int(f.sum()) if len(f) else int(used.sum())
 
 
-def view(p, aim, lens, sensor=36., aspect=16 / 9, pad=300.):
-    r = np.array((Vector(aim) - Vector(p)).to_track_quat("-Z", "Y").to_matrix()); p = np.array(p); tx = sensor / 2 / lens; ty = tx / aspect; total = left = 0; high = p[2] > 350; limit = HIGH if high else FAR
-    def sees(c, far=1e9, more=0., size=None): q = (c - p) @ r; d = -q[:, 2]; g = np.maximum(d, 0); w = pad + more; return (d > -w) & ((d < far) | (False if size is None else size > d * .0015)) & (abs(q[:, 0]) < tx * g + w) & (abs(q[:, 1]) < ty * g + w)
+def view(p, aim, lens, sensor=36., aspect=16 / 9, pad=300., path=None):
+    """path: list of (position, aim); then everything seen from any of them stays."""
+    cams = [(np.array(a, float), np.array((Vector(b) - Vector(a)).to_track_quat("-Z", "Y").to_matrix())) for a, b in path or [(p, aim)]]; p = np.array(p); tx = sensor / 2 / lens; ty = tx / aspect; total = left = 0; high = p[2] > 350; limit = HIGH if high else FAR
+    def sees(c, far=1e9, more=0., size=None): return np.any([one(c, a, r, far, more, size) for a, r in cams], 0)
+    def one(c, p, r, far, more, size): q = (c - p) @ r; d = -q[:, 2]; g = np.maximum(d, 0); w = pad + more; return (d > -w) & ((d < far) | (False if size is None else size > d * .0015)) & (abs(q[:, 0]) < tx * g + w) & (abs(q[:, 1]) < ty * g + w)
     for o in list(bpy.data.objects):
         if o.type != "MESH" or not len(o.data.vertices) or "prototype" in o.name or o.hide_render: continue
         if o.name.startswith(("City |", "Real |")) and o.name != "City | ground" and len(o.data.vertices) > 5000:

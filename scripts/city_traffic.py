@@ -1,6 +1,6 @@
 """Street traffic for the flyover (py -3.8): simulates cars, vans, buses and trams on the BDOT10k carriageways -> data/work/city/traffic_v2.npz
 
-  py -3.8 -W ignore scripts/city_traffic.py [seconds] [sim|photo]
+  py -3.8 -W ignore scripts/city_traffic.py [seconds] [sim|photo] [output name, e.g. traffic_film.npz]
 
 One line per carriageway in BDOT; driving directions come from OSM (osm_oneway), else a main road with a parallel twin is one-way with the twin on the left.
 Vehicles follow the one ahead (intelligent driver model), stop at red lights, turn at junctions. Volumes, lights and routes are invented.
@@ -241,7 +241,7 @@ def moving():
     for i, name in enumerate(("car", "suv", "van", "bus")): m = kind == i; out[name] = np.concatenate([q[:, m], z[:, m, None], yaw[:, m, None]], 2).astype(np.float32)
     t = trams(H)
     if t: out["tram"] = np.concatenate([t[0], H(t[0][..., 0], t[0][..., 1])[..., None], t[1][..., None]], 2).astype(np.float32)
-    p = parked(rows, H); out["parked"] = np.c_[p[:, :2], H(p[:, 0], p[:, 1]), p[:, 2]].astype(np.float32); np.savez(D / "traffic_v2.npz", key=KEY, region=(CX0, CY0, R), **out); log({k: v.shape for k, v in out.items()})
+    p = parked(rows, H); out["parked"] = np.c_[p[:, :2], H(p[:, 0], p[:, 1]), p[:, 2]].astype(np.float32); np.savez(D / (sys.argv[3] if len(sys.argv) > 3 else "traffic_v2.npz"), key=KEY, region=(CX0, CY0, R), **out); log({k: v.shape for k, v in out.items()})
 
 
 def photos():
