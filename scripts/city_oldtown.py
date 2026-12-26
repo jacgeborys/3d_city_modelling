@@ -14,14 +14,16 @@ O = np.array([985., 1785.]); Q = 2 ** -.5; G = -8.                              
 def P(u, v, z=None): x, y = O[0] + (u - v) * Q, O[1] + (u + v) * Q; return (x, y) if z is None else (x, y, z)
 
 
-def materials():
+def material(name, rgb, rough=.8, metal=0., rows=0., seam=False):
     from city_build import N, material, position, ramp, scale, split, vec
-    def m(name, rgb, rough=.8, metal=0., rows=0., seam=False):
-        k, put = material("Old Town | " + name); x, y, z = split(position()); n = N(N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .55, "Detail": 6., "Roughness": .65}).outputs[0]); c = scale(vec(*rgb), ramp(n, .3, .7, .78, 1.16))
-        if rows: c = scale(c, 1 - .22 * ((z * rows).fract() < .22))
-        if seam: c = scale(c, 1 - .20 * (((x + y) * (Q / .62)).fract() < .14))
-        return put(Base_Color=c, Roughness=rough, Metallic=metal)
-    return dict(brick=m("brick", (.27, .105, .050)), white=m("white", (.50, .49, .46)), copper=m("copper", (.080, .165, .130), .6, 0, 0., True), tile=m("tile", (.165, .058, .036), .8, 0, 2.6), orange=m("orange tile", (.33, .105, .042), .8, 0, 2.6), pink=m("pink", (.39, .180, .145)), cream=m("cream", (.50, .46, .37)),
+    k, put = material("Old Town | " + name); x, y, z = split(position()); n = N(N.node("ShaderNodeTexNoise", {"Vector": position(), "Scale": .55, "Detail": 6., "Roughness": .65}).outputs[0]); c = scale(vec(*rgb), ramp(n, .3, .7, .78, 1.16))
+    if rows: c = scale(c, 1 - .22 * ((z * rows).fract() < .22))
+    if seam: c = scale(c, 1 - .20 * (((x + y) * (Q / .62)).fract() < .14))
+    return put(Base_Color=c, Roughness=rough, Metallic=metal)
+
+
+def materials():
+    m = material; return dict(brick=m("brick", (.27, .105, .050)), white=m("white", (.50, .49, .46)), copper=m("copper", (.080, .165, .130), .6, 0, 0., True), tile=m("tile", (.165, .058, .036), .8, 0, 2.6), orange=m("orange tile", (.33, .105, .042), .8, 0, 2.6), pink=m("pink", (.39, .180, .145)), cream=m("cream", (.50, .46, .37)),
                 yellow=m("yellow", (.46, .32, .135)), dark=m("dark", (.022, .025, .030), .2), stone=m("stone", (.30, .285, .26)), bronze=m("bronze", (.055, .065, .050), .5, .5), gold=m("gold", (.65, .42, .10), .35, .8))
 
 
@@ -162,7 +164,7 @@ def clear():
     s = int(np.flatnonzero(b["fid"] == 122476)[0]); src = b["wb"] == s
     for name, q in (("p1", "p1"), ("p5", "p5"), ("glass", "gc"), ("post", "cc"), ("wall", "wc")):
         a = me.attributes[name]; f = "color" if "COLOR" in a.data_type else "vector"; m = 4 if f == "color" else 3; d = np.empty(n * m, np.float32); a.data.foreach_get(f, d); d = d.reshape(-1, m); d[k, :3] = (.40, .52, 1.) if q == "p1" else np.median(b[q][src], 0); a.data.foreach_set(f, d.ravel())
-    for name, v, o in (("City | trim", b["tv"].mean(1), b["tb"]), ("City | detail boxes", b["ex"][:, :3], b["eb"])): e = set(map(tuple, np.round(v[o == i] * 5).astype(int).tolist())); print("OLDTOWN office parts", name, sink(lambda c: np.fromiter((tuple(q) in e for q in np.round(c * 5).astype(int).tolist()), bool, len(c)), (name,), -20.), "of", len(e), flush=True)
+    for name, v, o in (("City | trim", b["tv"].mean(1), b["tb"]), ("City | detail boxes", b["ex"][:, :3] + b["ex"][:, 5:6] * [0, 0, .5], b["eb"])): e = set(map(tuple, np.round(v[o == i] * 5).astype(int).tolist())); print("OLDTOWN office parts", name, sink(lambda c: np.fromiter((tuple(q) in e for q in np.round(c * 5).astype(int).tolist()), bool, len(c)), (name,), -20.), "of", len(e), flush=True)
     print("OLDTOWN office walls", len(k), flush=True)
 
 
