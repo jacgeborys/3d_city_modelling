@@ -56,7 +56,7 @@ def materials():
 
 def build(cam):
     for o in [o for o in bpy.data.objects if o.name.startswith("City | trees")]: bpy.data.objects.remove(o)
-    T = np.load(D / "trees_v2.npz"); P, h, r, k = T["xyz"], T["h"], T["r"], T["kind"]; dist = np.linalg.norm(P - np.array(cam), axis=1); mats = materials(); rng = np.random.default_rng(5); size = np.minimum(h * .46, np.where(k == 3, h * .46, np.where(k == 2, r * 1.6, r * 1.32)))
+    T = np.load(D / "trees_v2.npz"); P, h, r, k = T["xyz"], T["h"], T["r"], T["kind"]; ok = np.hypot(P[:, 0] - 1047, P[:, 1] - 1613) > 9; P, h, r, k = P[ok], h[ok], r[ok], k[ok]; dist = np.linalg.norm(P - np.array(cam), axis=1); mats = materials(); rng = np.random.default_rng(5); size = np.minimum(h * .46, np.where(k == 3, h * .46, np.where(k == 2, r * 1.6, r * 1.32)))
     at = P + np.c_[np.zeros((len(P), 2)), h - size]; col = np.clip(T["rgb"] * .5 + np.array([.27, .32, .17]) * .5, .02, .6); yaw = rng.uniform(0, 6.28, len(P)); var = rng.integers(0, 2, len(P)); out = []
     for name, lo, hi, leaves, n in (("near", 0, NEAR, 7500, 72), ("mid", NEAR, MID, 1100, 42), ("far", MID, 1e9, 170, 14)):
         for kind in range(4):

@@ -1,4 +1,4 @@
-"""Old Town Market Square houses, the mermaid and St Anne's church, built in memory (Blender; used by city_aerials.py --real2).
+"""Houses of the Old Town Market Square, Castle Square and the start of Krakowskie Przedmiescie, the mermaid and St Anne's church, built in memory (Blender; used by city_aerials.py --real2).
 
 Each house is composed by hand from the 2022 obliques (city_market_data.sheet): colour, eave, window rows, gates, gables, attics, dormers. Footprints from BDOT, ridges and all of St Anne's masses from LiDAR. Heights about +-0.7 m; wall paintings and fine ornament left out; backs are plain. Colours on the two shaded sides (SE, SW) are estimates.
 """
@@ -10,7 +10,7 @@ import city_build as C
 import city_oldtown as T
 from city_palace_top import Facade, Top
 from city_special import finish
-LIFT = {"NW": .7, "NE": 1.3, "SE": 1.6, "SW": 1.6}                             # photo height -> height above the pavement
+LIFT = {"NW": .7, "NE": 1.3, "SE": 1.6, "SW": 1.6, "KP": 0., "SQ": 0.}                             # photo height -> height above the pavement
 # fid: colour (photo RGB), frame w(hite) or d(ark), eave, rows (centre height, windows, window height), ground floor (A arch, D door, W window, S shop, . wall), dormers, extras
 H = {
  92156: ((98, 110, 128), "w", 14., ((12.6, 3, 1.5), (9.1, 3, 1.6), (5.6, 3, 1.6)), "W.A", 0, "gable"), 117995: ((212, 206, 188), "d", 14.7, ((13., 3, 1.9), (9.3, 3, 2.2), (5.4, 3, 2.3)), "A.A", 2, ""),
@@ -31,6 +31,12 @@ H = {
  140487: ((180, 110, 80), "w", 13.4, ((12.2, 3, 1.3), (9.2, 3, 2.), (5.2, 3, 2.)), "SAS", 3, "metal balcony"), 110999: ((158, 137, 112), "w", 13., ((11.5, 3, 1.5), (8.5, 3, 1.6), (5.2, 3, 1.6)), "A.S", 3, "metal"),
  63953: ((192, 162, 136), "w", 13.1, ((11.6, 3, 1.5), (8.5, 3, 1.8), (5., 3, 1.9)), "ASA", 3, "metal"), 40700: ((186, 121, 84), "w", 16.5, ((15.2, 3, 1.3), (12.2, 3, 1.7), (8.8, 3, 1.7), (5.2, 3, 1.8)), "DSA", 0, ""),
  133250: ((174, 131, 80), "w", 16., ((14.9, 3, 1.3), (12.6, 3, 1.8), (8.9, 3, 1.9), (5.1, 3, 2.1)), "SAS", 1, ""), 131178: ((206, 172, 92), "w", 13., ((11.7, 3, 1.5), (8.9, 3, 1.8), (5.3, 3, 2.)), "SDS", 3, "awning"),
+ "84057": ((165, 85, 95), "d", 16.5, ((14.4, 10, 1.9), (11., 10, 2.), (7.2, 10, 2.4)), "SASASASASA", 0, "slate sides"), "69788": ((178, 112, 75), "w", 14., ((12., 3, 1.4), (8.9, 3, 2.), (5.5, 3, 2.)), "S.DA", 0, ""),
+ "77067": ((190, 125, 80), "w", 12.6, ((11.2, 4, 1.2), (8.2, 4, 1.8), (5.3, 4, 1.8)), "AWA", 1, "copper"), "82269": ((195, 112, 72), "w", 10.5, ((9.1, 4, 1.4), (6.7, 4, 1.7), (3.9, 4, 1.7)), "SAS", 4, "metal"),
+ "163658a": ((205, 185, 192), "w", 10.6, ((8.6, 2, 1.8), (5.1, 2, 1.9)), "S", 1, ""), "163658b": ((212, 208, 192), "d", 13.1, ((11.4, 5, 1.4), (8.4, 5, 1.8), (4.8, 5, 2.)), "SSAAS", 2, "attic"),
+ "35483": ((214, 214, 217), "w", 9.6, ((7.6, 4, 1.7), (4.2, 4, 2.)), "SDS", 2, "awning sides"),
+ "69616a": ((150, 165, 110), "w", 10.5, ((8.9, 2, 1.6), (5.6, 2, 1.8)), "S", 1, "copper canopy sides"), "69616b": ((160, 160, 165), "w", 12.5, ((11.2, 2, 1.4), (8.1, 2, 1.7), (5., 2, 1.8)), "DW", 2, ""), "69616c": ((215, 160, 70), "w", 13.6, ((12., 4, 1.5), (8.7, 4, 1.8), (5.4, 4, 1.8)), "DSSS", 1, "awning sides"),
+ "160188a": ((200, 202, 198), "w", 16.4, ((15.5, 3, 1.1), (12.2, 3, 1.8), (8.2, 3, 2.)), "DAW", 0, "ledge copper sides"), "160188b": ((205, 165, 105), "w", 15.2, ((14.1, 3, 1.1), (11.1, 3, 1.9), (7.9, 3, 2.)), "WA.", 1, "copper"), "160188c": ((160, 78, 60), "w", 13.8, ((12.5, 5, 1.3), (9.9, 5, 1.6), (6.3, 5, 2.)), "SSSS", 3, "copper awning sides"),
  6223: ((208, 208, 208), "d", 12.1, ((10.3, 3, 1.6), (7.5, 3, 1.7), (4.5, 3, 1.8)), "D.W", 0, ""), 1813: ((214, 212, 206), "d", 12.8, ((10.7, 3, 1.4), (7.9, 3, 1.7), (4.5, 3, 1.9)), "A.S", 0, "copper"),
 }
 
@@ -58,29 +64,34 @@ def window(m, F, x, z, w, h, frame):
         for z0, z1 in ((z - h / 2 + q, z + h * .16), (z + h * .16 + .07, z + h / 2 - q)): F.panel("dark", a, b, z0, z1, .10)
 
 
+def recipe(h): return H.get(h["name"]) or H[h["fid"]]
+
+
 def house(m, h):
-    rgb, fr, eave, rows, floor, nd, ex = H[h["fid"]]; g = h["ground"]; up = LIFT[h["side"]]; key = "wall %d" % h["fid"]; frame = "white" if fr == "w" else "brown"; e = g + eave + up
-    a, b, n = (np.array(h[k]) for k in ("a", "b", "n")); r = h["ridge"] if h["ridge"] is not None else e + 8.; r = max(min(r, e + 10.5), e + 5.); rd, deep = h["rd"], h["deep"]; metal = "metal" in ex; tile = "orange" if h["fid"] % 3 == 0 else "tile"
+    rgb, fr, eave, rows, floor, nd, ex = recipe(h); g = h["ground"]; up = LIFT[h["side"]]; key = "wall " + h["name"]; frame = "white" if fr == "w" else "brown"; e = g + eave + up
+    a, b, n = (np.array(h[k]) for k in ("a", "b", "n")); r = h["ridge"] if h["ridge"] is not None else e + 8.; r = max(min(r, e + 10.5), e + 5.); rd, deep = h["rd"], h["deep"]; metal = "metal" in ex; tile = "slate" if "slate" in ex else "orange" if h["fid"] % 3 == 0 else "tile"; q = (rows[-1][0] + up - rows[-1][2] / 2 - .75) / 4.1; gh = min(1., q)
     zf = lambda v: e + (r - e) * min(v / rd, 1.) if v <= rd else r - (r - e) * .85 * (v - rd) / (deep - rd); lift = lambda p, d=0.: (p[0], p[1], zf(max((np.array(p) - a) @ n, 0)) + d)
     for part in ("front", "back"):
         q = h[part]; m.face(tile, [lift(p, .12) for p in q])
         for p, s in zip(q, q[1:] + q[:1]):
             dp, ds = (np.array(p) - a) @ n, (np.array(s) - a) @ n
             if abs(dp - rd) < .05 and abs(ds - rd) < .05: continue                      # the cut under the ridge
-            m.face(key if min(dp, ds) < .5 and abs(dp - ds) < .5 else "plaster", [(*p, g - 4), (*s, g - 4), lift(s, .1), lift(p, .1)])
+            if "sides" in ex and np.hypot(p[0] - s[0], p[1] - s[1]) > 6 and max(dp, ds) > 3:                # street sides: the same window rows, spacing assumed
+                K = Facade(m, tuple(p), tuple(s)); k = int(K.L / 3.2); [window(m, K, K.L / 2 + (i - (k - 1) / 2) * 3.2, g + up + z, 1.05, hh, frame) for z, _, hh in rows for i in range(k)]; K.block("trim", 0, K.L, e - .4, e, 0, .3)
+            m.face(key if "sides" in ex or min(dp, ds) < .5 and abs(dp - ds) < .5 else "plaster", [(*p, g - 4), (*s, g - 4), lift(s, .1), lift(p, .1)])
     F = Facade(m, tuple(a), tuple(b)); L = F.L; Z = lambda z: g + z + up
     F.panel(key, 0, L, g - 2, e, .01)
-    F.block("copper" if "copper" in ex or metal else "trim", -.05, L + .05, e - .35, e + .12, 0, .5); F.block("trim", 0, L, e - .75, e - .35, 0, .22); F.block("trim", 0, L, g + 4.1, g + 4.35, 0, .16); F.block("stone", 0, L, g - 2, g + .7, 0, .08)
+    F.block("copper" if "copper" in ex or metal else "trim", -.05, L + .05, e - .35, e + .12, 0, .5); F.block("trim", 0, L, e - .75, e - .35, 0, .22); F.block("trim", 0, L, g + 4.1 * gh, g + 4.1 * gh + .25, 0, .16); F.block("stone", 0, L, g - 2, g + .7, 0, .08)
     for z, k, hh in rows:
         step = L / (k + .25); w = min(1.25, step * .56); [window(m, F, L / 2 + (i - (k - 1) / 2) * step, Z(z), w, hh, frame) for i in range(k)]
     for (z, _, hh), (z1, _, h1) in zip(rows, rows[1:]):
         if z - z1 > 3.2: F.block("trim", 0, L, Z(z - hh / 2 - .75), Z(z - hh / 2 - .6), 0, .1)
     for i, c in enumerate(floor):                                                       # ground floor
         x = L * (i + .5) / len(floor); w = min(1.9, L / len(floor) - .5)
-        if c == "A": T.arch(F, "stone", x, w + .6, g - 1, g + 3.6, .1); T.arch(F, "dark", x, w, g - 1, g + 3.25, .14)
+        if c == "A": T.arch(F, "stone", x, w + .6, g - 1, g + 3.6 * gh, .1); T.arch(F, "dark", x, w, g - 1, g + 3.25 * gh, .14)
         if c == "D": F.block("stone", x - .75, x + .75, g - 1, g + 2.9, 0, .1); F.panel("brown", x - .55, x + .55, g - 1, g + 2.6, .13)
         if c == "W": window(m, F, x, g + 2., min(1.5, w), 1.4, frame)
-        if c == "S": F.block("stone", x - w / 2 - .2, x + w / 2 + .2, g - 1, g + 3.2, 0, .1); F.panel("dark", x - w / 2, x + w / 2, g + .5, g + 2.9, .13)
+        if c == "S": F.block("stone", x - w / 2 - .2, x + w / 2 + .2, g - 1, g + 3.2 * gh, 0, .1); F.panel("dark", x - w / 2, x + w / 2, g + .5, g + 2.9 * gh, .13)
     s = (r - e) / rd
     for i in range(nd):                                                                 # shed dormers behind the eave
         x, v, z0 = L * (i + .5) / nd if nd > 1 else L / 2, 1.5, zf(1.5) + .05; D = Facade(m, tuple(a + n * v), tuple(b + n * v)); w = .62; z1 = z0 + 1.55; k = min((z1 - z0) / max(s - .22, .15), rd - v - .3); P = lambda q, dv, z: (*(np.array(D.p(q, 0, 0)[:2]) + n * dv), z)
@@ -95,10 +106,10 @@ def house(m, h):
     if "attic" in ex:                                                                   # parapet with a scrolled crest
         F.block(key, 0, L, e, e + 1.3, -.35, .1); F.block("trim", -.05, L + .05, e + 1.3, e + 1.5, -.4, .25); k = max(5, int(L / 1.1))
         for i in range(k): x = L * (i + .5) / k; hh = 1.2 if i % 2 == 0 else .6; T.arch(F, "trim", x, L / k * .9, e + 1.5, e + 1.5 + hh, .05); m.lathe("trim", F.p(x, 0, -.1)[:2], [(.2, e + 1.4 + hh * .7), (.24, e + 1.5 + hh), (.04, e + 2. + hh)], 6)
-    if "ledge" in ex: m.face("orange", [F.p(0, Z(14.4), 1.), F.p(L, Z(14.4), 1.), F.p(L, Z(15.4), .02), F.p(0, Z(15.4), .02)])
+    if "ledge" in ex: m.face("orange", [F.p(0, Z(rows[0][0] - 2.2), 1.), F.p(L, Z(rows[0][0] - 2.2), 1.), F.p(L, Z(rows[0][0] - 1.2), .02), F.p(0, Z(rows[0][0] - 1.2), .02)])
     if "lunette" in ex:                                                                 # copper hood over a half-round window
         z = Z(12.2); T.arch(F, "dark", L / 2, L * .7, z, z + 2.3, .08, .55); q = np.linspace(0, math.pi, 9); w = L * .42; f = lambda a_, d: F.p(L / 2 + w * math.cos(a_), z + .9 + 2. * math.sin(a_), d); [m.face("copper", [f(i, 1.2), f(j, 1.2), f(j, 0), f(i, 0)]) for i, j in zip(q, q[1:])]; F.block("copper", 0, L, Z(15.6), Z(15.9), 0, .4)
-    if "awning" in ex or "canopy" in ex: w = L / 2 - .1 if "awning" in ex else 1.6; m.face("awning" if h["fid"] == 131178 else "copper", [F.p(L / 2 - w, g + 2.9, 2.4), F.p(L / 2 + w, g + 2.9, 2.4), F.p(L / 2 + w, g + 3.9, .1), F.p(L / 2 - w, g + 3.9, .1)])
+    if "awning" in ex or "canopy" in ex: w = L / 2 - .1 if "awning" in ex else 1.6; m.face("awning" if h["fid"] == 131178 else "copper", [F.p(L / 2 - w, g + 2.7, 1.7), F.p(L / 2 + w, g + 2.7, 1.7), F.p(L / 2 + w, g + 3.9, .1), F.p(L / 2 - w, g + 3.9, .1)])
     if "balcony" in ex: F.block("stone", L / 2 - 1.3, L / 2 + 1.3, Z(rows[-1][0] - 1.4), Z(rows[-1][0] - 1.2), 0, 1.); [F.block("brown", L / 2 + x - .03, L / 2 + x + .03, Z(rows[-1][0] - 1.2), Z(rows[-1][0] - .2), .93, .98) for x in np.linspace(-1.27, 1.27, 11)]; F.block("brown", L / 2 - 1.3, L / 2 + 1.3, Z(rows[-1][0] - .24), Z(rows[-1][0] - .16), .92, 1.)
 
 
@@ -150,6 +161,6 @@ def anna(m):
 
 
 def build():
-    f = T.material; mats = T.materials(); mats.update(trim=f("trim", (.52, .50, .45)), brown=f("brown wood", (.075, .045, .028), .5), plaster=f("plaster", (.46, .44, .40)), metal=f("sheet metal", (.13, .145, .145), .5, .3), sand=f("basin", (.24, .19, .10)), awning=f("awning", (.045, .045, .05)))
-    m = Top({**mats, **{"wall %d" % k: f("wall %d" % k, tuple(.60 * ((.72 * q + .28 * sum(v[0]) / 3) / 255) ** 2.2 for q in v[0])) for k, v in H.items()}}); [house(m, h) for h in houses() if h["fid"] in H]; finish(m, "Special | market houses"); print("MARKET houses", len(m.F), "missing recipes", [h["fid"] for h in houses() if h["fid"] not in H], flush=True)
+    f = T.material; mats = T.materials(); mats.update(trim=f("trim", (.52, .50, .45)), brown=f("brown wood", (.075, .045, .028), .5), plaster=f("plaster", (.46, .44, .40)), metal=f("sheet metal", (.13, .145, .145), .5, .3), slate=f("slate", (.105, .115, .125), .6, 0, 2.2), sand=f("basin", (.24, .19, .10)), awning=f("awning", (.045, .045, .05)))
+    m = Top({**mats, **{"wall %s" % k: f("wall %s" % k, tuple(.60 * ((.72 * q + .28 * sum(v[0]) / 3) / 255) ** 2.2 for q in v[0])) for k, v in H.items()}}); [house(m, h) for h in houses()]; finish(m, "Special | market houses"); print("MARKET houses", len(m.F), flush=True)
     for name, g in (("mermaid", mermaid), ("St Anne", anna)): m = Top(mats); g(m); finish(m, "Special | " + name); print("MARKET", name, len(m.F), flush=True)

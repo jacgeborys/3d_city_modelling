@@ -145,14 +145,67 @@ def market(m, ground):
         for s in ((0, 1) if i not in (2, 3) else (0,)): c = np.array([907 + 4. * i, 1919 - 4. * i]) + np.array([-3.2, -3.2]) * s; m.lathe("cream", tuple(c), [(2.5, g + 2.6), (1.3, g + 3.3), (.05, g + 3.8)], 8); m.bar("stone", (*c, g), (*c, g + 3.6), .12)
 
 
+def clock_tower(m):
+    """Sigismund's Tower: masses and copper profile from LiDAR and the silhouettes in four obliques; mouldings simplified."""
+    c = np.array([1051.3, 1661.7]); g = -13.
+
+    def sides(h): q = [(c[0] - h, c[1] - h), (c[0] + h, c[1] - h), (c[0] + h, c[1] + h), (c[0] - h, c[1] + h)]; return q, [Facade(m, q[i], q[(i + 1) % 4]) for i in range(4)]
+    def band(h, z0, z1, d, key="cream"): q = sides(h)[0]; m.prism(key, [(c[0] + (x - c[0]) * (h + d) / h, c[1] + (y - c[1]) * (h + d) / h) for x, y in q], z0, z1)
+    def skirt(key, h0, z0, h1, z1): a, b = sides(h0)[0], sides(h1)[0]; [m.face(key, [(*a[i], z0), (*a[(i + 1) % 4], z0), (*b[(i + 1) % 4], z1), (*b[i], z1)]) for i in range(4)]
+    def win(F, x, z, w, h): F.block("cream", x - w / 2 - .28, x + w / 2 + .28, z - .3, z + h + .3, 0, .12); F.block("cream", x - w / 2 - .45, x + w / 2 + .45, z + h + .3, z + h + .55, 0, .35); F.panel("dark", x - w / 2, x + w / 2, z, z + h, .14); F.block("white", x - .05, x + .05, z, z + h, .14, .19); F.block("white", x - w / 2, x + w / 2, z + h * .62, z + h * .62 + .09, .14, .19)
+    q, S = sides(5.6); m.prism("plaster", q, g, 3.4); band(5.6, -5.9, -5.3, .3); band(5.6, 2.7, 3.4, .45); skirt("copper", 6.2, 3.4, 4.75, 4.7)                             # gate stage with paired pilasters
+    for F in S:
+        L = F.L; [F.block("cream", x - .32, x + .32, -5.3, 2.7, 0, .28) for x in (.5, 1.7, L - 1.7, L - .5)]; [F.block("cream", x - .42, x + .42, z, z + .4, 0, .4) for x in (.5, 1.7, L - 1.7, L - .5) for z in (-5.3, 2.3)]; win(F, L / 2, -.2, 1.3, 2.); F.block("cream", 0, L, g, -11, 0, .15)
+        for z in np.arange(-11, -6, .9): [F.block("cream", x - .55, x + .55, z, z + .78, 0, .14) for x in (.55, L - .55)]
+    q, S = sides(4.7); m.prism("plaster", q, 3.4, 13.4)                                 # shaft
+    for F in S:
+        L = F.L; F.block("cream", 0, L, 4.7, 5.3, 0, .2); [F.block("plaster", x - .45, x + .45, 5.3, 13., 0, .16) for x in (.45, L - .45)]; [F.block("trim", a, b, z0, z1, 0, .07) for a, b, z0, z1 in ((1.3, 1.42, 5.8, 12.6), (L - 1.42, L - 1.3, 5.8, 12.6), (1.3, L - 1.3, 12.5, 12.6))]; win(F, L / 2, 6., 1.3, 2.)
+        p = np.linspace(0, 2 * math.pi, 13)[:-1]; m.face("cream", [F.p(L / 2 + (.62 + .12 * math.cos(3 * t)) * math.cos(t), 10.9 + 1.25 * math.sin(t), .16) for t in p])
+    band(4.7, 12.9, 13.35, .35); band(4.7, 13.35, 13.75, .65)
+    for F in sides(5.2)[1]:                                                             # gallery with an iron railing
+        L = F.L; F.block("iron", 0, L, 14.75, 14.87, -.08, .06); F.block("iron", 0, L, 13.85, 13.93, -.05, .03); [F.block("iron", x - .025, x + .025, 13.75, 14.8, -.03, .02) for x in np.arange(.1, L, .22)]; [F.block("iron", x - .09, x + .09, 13.75, 15.1, -.12, .08) for x in np.linspace(.05, L - .05, 5)]
+    q, S = sides(4.05); m.prism("plaster", q, 13.4, 22.7); band(4.05, 13.75, 14.9, .2); band(4.05, 15.9, 16.2, .16); band(4.05, 22.3, 22.9, .45)                       # clock stage
+    for F in S:
+        L = F.L; o = L / 2; [F.block("plaster", x - .36, x + .36, 16.2, 21.7, 0, .2) for x in (.45, 1.45, L - 1.45, L - .45)]; [F.block("cream", x - .42, x + .42, z, z + .3, 0, .28) for x in (.45, 1.45, L - 1.45, L - .45) for z in (16.2, 21.6)]; win(F, o, 15.6, 1.15, 2.1); [F.block("gold", x - .12, x + .12, 21.95, 22.3, .05, .3) for x in np.linspace(.3, L - .3, 12)]
+        F.block("clock", o - 1.6, o + 1.6, 18.45, 21.65, 0, .12); z = 20.05; ring = lambda r0, r1, d: [m.face("gold", [F.p(o + r * math.cos(t), z + r * math.sin(t), d) for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))]) for t0, t1 in zip(np.linspace(0, 2 * math.pi, 33), np.linspace(0, 2 * math.pi, 33)[1:])]
+        ring(1.40, 1.50, .16); ring(.92, .98, .16); ring(.0, .16, .2)
+        for k in range(12): t = k * math.pi / 6; u = (math.cos(t), math.sin(t)); v = (-u[1], u[0]); m.face("gold", [F.p(o + u[0] * r + v[0] * w, z + u[1] * r + v[1] * w, .16) for r, w in ((1.03, -.07), (1.34, -.10), (1.34, .10), (1.03, .07))])
+        for t, r, w in ((1.05, 1.25, .06), (2.7, .85, .09)): u = (math.cos(t), math.sin(t)); v = (-u[1], u[0]); m.face("gold", [F.p(o + u[0] * a + v[0] * b, z + u[1] * a + v[1] * b, .22) for a, b in ((-.25, -w), (r, -w * .4), (r, w * .4), (-.25, w))])
+    skirt("copper", 5., 22.9, 4.25, 23.9); skirt("copper", 4.25, 23.9, 4.1, 24.4); m.prism("copper", sides(4.1)[0], 24.2, 24.45)                                          # copper: square skirt, eight-sided bell
+    turn = math.pi / 8 ; k8 = 1 / math.cos(turn); prof = [(4., 24.4), (3.95, 24.9), (3.45, 25.3), (3.3, 25.5), (3.3, 25.9), (3.6, 26.1), (3.55, 26.35), (3.68, 27.2), (3.62, 28.2), (3.3, 29.2), (2.8, 30.1), (2.2, 31.2), (1.62, 32.6), (1.15, 34.), (.78, 35.3), (.55, 36.2)]; ringp = lambda r, z, n, o: [(c[0] + r * math.cos(o + 2 * math.pi * i / n), c[1] + r * math.sin(o + 2 * math.pi * i / n), z) for i in range(n)]
+    def turned(key, prof, n, o, s=1.):
+        for (r0, z0), (r1, z1) in zip(prof, prof[1:]): a, b = ringp(r0 * s, z0, n, o), ringp(r1 * s, z1, n, o); [m.face(key, [a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]]) for i in range(n)]
+    turned("copper", prof, 8, turn, k8)
+    for i in range(8):                                                                  # standing ribs on the edges
+        t = turn + i * math.pi / 4; [m.bar("copper", (c[0] + r0 * k8 * math.cos(t), c[1] + r0 * k8 * math.sin(t), z0), (c[0] + r1 * k8 * math.cos(t), c[1] + r1 * k8 * math.sin(t), z1), .17) for (r0, z0), (r1, z1) in zip(prof[6:], prof[7:])]
+    turned("copper", [(.55, 36.2), (.62, 36.4), (.95, 36.7), (1.02, 37.2), (.9, 37.8), (.5, 38.3), (.4, 38.9), (.62, 39.2), (.66, 39.6), (.42, 40.2), (.3, 40.7), (.46, 41.), (.48, 41.4), (.28, 42.), (.22, 42.5), (.34, 42.8), (.32, 43.1), (.17, 43.7), (.1, 45.6)], 14, 0.); turned("gold", [(.02, 45.5), (.27, 45.75), (.3, 45.95), (.2, 46.2), (.02, 46.35)], 10, 0.); m.bar("gold", (*c, 46.2), (*c, 47.9), .07); m.bar("gold", (c[0] - .1, c[1], 47.2), (c[0] + .7, c[1] + .2, 47.2), .22)
+    for d in ((1, 0), (0, 1), (-1, 0), (0, -1)):                                       # dormers on four sides of the bell
+        d = np.array(d, float); w = np.array([-d[1], d[0]]); pt = lambda r, s, z: (*(c + d * r + w * s), z); f, b = 4.05, 2.9
+        m.face("copper", [pt(f, -.72, 26.4), pt(f, .72, 26.4), pt(f, .72, 28.2), pt(f, -.72, 28.2)]); m.face("dark", [pt(f + .03, -.5, 26.7), pt(f + .03, .5, 26.7), pt(f + .03, .5, 28.05), pt(f + .03, -.5, 28.05)]); m.face("copper", [pt(f + .1, -.95, 28.15), pt(f + .1, .95, 28.15), pt(f + .1, 0, 28.95)])
+        for s_ in (-1, 1): m.face("copper", [pt(f, s_ * .72, 26.4), pt(f, s_ * .72, 28.2), pt(b, s_ * .72, 28.2), pt(b, s_ * .72, 26.4)]); m.face("copper", [pt(f + .25, s_ * .98, 28.1), pt(f + .25, 0, 28.98), pt(b - .6, 0, 28.98), pt(b - .3, s_ * .98, 28.1)])
+        for z in (27.,): m.face("copper", [pt(f + .1, -.8, 26.3), pt(f + .1, .8, 26.3), pt(3.3, .8, 26.2), pt(3.3, -.8, 26.2)])
+
+
 def castle(white):
     """The river front, the north wing and the long west side of the Saxon wing are white; only the town side and the south front are pink."""
     o = next((o for o in bpy.data.objects if "Royal Castle" in o.name and o.type == "MESH"), None)
     if not o: print("OLDTOWN no castle object"); return
     me = o.data; k = next((i for i, q in enumerate(me.materials) if q and "plaster" in q.name.lower()), None); print("OLDTOWN castle materials", [q.name for q in me.materials], k, flush=True)
     if k is None: return
+    new = {"plaster": material("castle plaster", (.355, .150, .105)), "tile": material("castle tile", (.27, .092, .044), .8, 0, 2.6), "copper": material("castle copper", (.105, .225, .175), .6, 0, 0., True), "cream": material("castle stone", (.47, .43, .35)), "room": me.materials["LM | pane"]}      # `room` were lit windows for night views: blank panels by day
+    for i, q in enumerate(me.materials):
+        n = q.name.split("| ")[-1]
+        if n in new: me.materials[i] = new[n]
+    m = Top({**{k_: new[k_] for k_ in ("plaster", "copper", "cream")}, "white": white, "trim": material("castle line", (.25, .105, .075)), "iron": material("iron", (.03, .032, .035), .5, .5), "clock": material("clock", (.045, .032, .025), .6), "gold": material("clock gold", (.62, .40, .09), .35, .7), "dark": bpy.data.materials["LM | pane"]}); clock_tower(m); finish(m, "Special | castle tower")
+    m = Top({"stone": material("court slabs", (.17, .175, .18)), "dark": bpy.data.materials["LM | pane"], "gate": new["cream"]}); from city_stadium import terrain; g = terrain()
+    for a, b in (((1086, 1692), (1086, 1634)), ((1066, 1662), (1119, 1662)), ((1084, 1690), (1066, 1664)), ((1088, 1690), (1118, 1664)), ((1066, 1660), (1084, 1636)), ((1118, 1660), (1088, 1636))):      # courtyard paving, from the obliques
+        a, b = np.array(a, float), np.array(b, float); t = (b - a) / np.hypot(*(b - a)); w = np.array([-t[1], t[0]]) * .8; k_ = int(np.hypot(*(b - a)) / 4) + 1; q = [a + (b - a) * i / k_ for i in range(k_ + 1)]; [m.face("stone", [(*p, g(*p) + .1) for p in (c - w, d - w, d + w, c + w)]) for c, d in zip(q, q[1:])]
+    F = Facade(m, (1045.25, 1667.7), (1045.25, 1656.3)); z = g(1042, 1662); arch(F, "gate", F.L / 2, 5.4, z - 1, z + 6.6, .1); arch(F, "dark", F.L / 2, 3.1, z - 1, z + 5., .16); finish(m, "Special | castle court")
     M = np.array(o.matrix_world); n = len(me.polygons); mi, c, f = np.empty(n, np.int32), np.empty(n * 3, np.float32), np.empty(n * 3, np.float32); me.polygons.foreach_get("material_index", mi); me.polygons.foreach_get("center", c); me.polygons.foreach_get("normal", f); c = c.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; f = f.reshape(-1, 3) @ M[:3, :3].T
     x, y = c[:, 0], c[:, 1]; tower = np.hypot(x - 1051.3, y - 1662) < 11; hit = (mi == k) & ~tower & ((y > 1714) | ((f[:, 0] > .5) & (x > 1126)) | ((abs(y - 1693) < 1.6) & (f[:, 1] < -.5)) | ((x > 1100) & (y > 1672) & (f[:, 0] > -.2))); me.materials.append(white); mi[hit] = len(me.materials) - 1; me.polygons.foreach_set("material_index", mi); me.update(); print("OLDTOWN castle white faces", int(hit.sum()), flush=True)
+    import bmesh                                                                        # the first version of the main tower goes: every face but the roof tiles and the long walls centred on it
+    tiles_ = next(i for i, q in enumerate(me.materials) if "castle tile" in q.name); old = (abs(x - 1051.3) < 7) & (abs(y - 1662) < 7) & (mi != tiles_) & ((c[:, 2] > 4.9) | (abs(x - 1051.3) < 6.4) & (abs(y - 1662) < 6.4))
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); near = lambda q: all(abs((o.matrix_world @ v.co).x - 1051.3) < 7.6 and abs((o.matrix_world @ v.co).y - 1662) < 7.6 for v in q.verts); gone = [q for q in (bm.faces[int(i)] for i in np.flatnonzero(old)) if near(q)]; bmesh.ops.delete(bm, geom=gone, context="FACES"); bm.to_mesh(me); bm.free(); me.update(); print("OLDTOWN old tower faces", len(gone), "long walls kept", int(old.sum()) - len(gone), flush=True)
 
 
 def clear():
