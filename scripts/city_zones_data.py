@@ -155,7 +155,7 @@ def shares(G, ok, bay, storey):
     return out
 
 
-GLASS = (("dark teal", "petrol"), ("dark green", "petrol"), ("dark blue", "ink"), ("dark navy", "ink"), ("bronze", "umber"), ("brown", "umber"), ("gold", "umber"), ("green", "forest"), ("teal", "petrol"), ("turquoise", "jade"), ("light blue", "blue"), ("pale", "steel"), ("blue", "steel"), ("grey", "smoke"), ("gray", "smoke"), ("black", "coal"), ("dark", "coal"))      # words -> glass kinds of city_landmarks.py
+GLASS = (("dark teal", "petrol"), ("dark green", "petrol"), ("dark blue", "ink"), ("dark navy", "ink"), ("bronze", "umber"), ("brown", "umber"), ("gold", "umber"), ("green", "petrol"), ("teal", "petrol"), ("turquoise", "jade"), ("light blue", "blue"), ("pale", "steel"), ("blue", "steel"), ("grey", "smoke"), ("gray", "smoke"), ("black", "coal"), ("dark", "coal"))      # words -> glass kinds of city_landmarks.py
 def tint(word): return next((k for w, k in GLASS if w in (word or "").lower()), "smoke")
 
 

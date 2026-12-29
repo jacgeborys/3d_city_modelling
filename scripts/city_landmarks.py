@@ -18,14 +18,14 @@ opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d
 ROOFS = json.loads((ROOT / "data/work/city/landmark_roofs.json").read_text())
 MATS = {}
 # key: colour, roughness, metal, see-through share
-FIN = {"alu": ((.40, .44, .46), .34, .6), "white": ((.74, .75, .73), .5, .05), "graph": ((.045, .052, .058), .42, .4), "steel": ((.17, .20, .22), .36, .6),
+FIN = {"frame": ((.27, .28, .28), .5, .2), "alu": ((.40, .44, .46), .34, .6), "white": ((.74, .75, .73), .5, .05), "graph": ((.045, .052, .058), .42, .4), "steel": ((.17, .20, .22), .36, .6),
        "joint": ((.012, .016, .02), .6, .1), "slab": ((.20, .21, .20), .7, 0), "deck": ((.27, .27, .26), .85, 0), "darkdeck": ((.10, .105, .11), .85, 0), "plant": ((.46, .47, .47), .6, .2),
        "seafoam": ((.36, .47, .43), .5, .1), "sage": ((.30, .34, .30), .55, .05), "bronze": ((.115, .105, .095), .45, .35), "red": ((.55, .05, .03), .5, 0), "verdigris": ((.10, .40, .33), .5, .1),
        "terrace": ((.42, .25, .17), .8, 0), "ice": ((.52, .63, .72), .25, .3), "sign": ((.9, .92, .94), .4, 0), "green": ((.07, .16, .05), .9, 0),
        "stone": ((.44, .42, .39), .6, .05), "granite": ((.34, .25, .22), .55, .05), "pale": ((.55, .60, .65), .5, .1), "aquatile": ((.36, .52, .54), .35, .2), "navy": ((.03, .09, .30), .4, 0),
        "plaster": ((.47, .20, .115), .85, 0), "cream": ((.55, .47, .36), .75, 0), "tile": ((.33, .115, .06), .8, 0), "copper": ((.27, .45, .38), .55, .1), "gold": ((.85, .55, .12), .25, .9), "pane": ((.035, .04, .05), .12, .5)}
 FLOOD = {"plaster": .55, "cream": .5, "copper": .16}                       # historic fronts are floodlit after dark
-GLASS = {"teal": (.42, .66, .66), "forest": (.27, .42, .34), "blue": (.34, .54, .74), "steel": (.36, .50, .64), "smoke": (.36, .44, .49), "jade": (.34, .56, .50), "umber": (.33, .35, .32), "aqua": (.42, .66, .68)}
+GLASS = {"teal": (.42, .66, .66), "forest": (.27, .42, .34), "blue": (.34, .54, .74), "steel": (.36, .50, .64), "smoke": (.36, .44, .49), "jade": (.34, .56, .50), "umber": (.33, .35, .32), "aqua": (.42, .66, .68), "ink": (.20, .29, .40), "coal": (.17, .21, .25)}
 
 
 def night(t):
@@ -136,6 +136,11 @@ class Tower:
         s.pane("g:" + glass, w, x0[~f], x1[~f], b[~f], b[~f], t0[~f], t1[~f], .12, .12 + a[~f], tone=tn[~f]); s.n += k
         if f.any(): s.pane("ice", w, x0[f] + .02, x1[f] - .02, b[f], b[f], t0[f], t1[f], .21, tone=tn[f])
         ii = np.arange(n + 1); h = ii % strong == 0 if strong else np.zeros(n + 1, bool); TT = np.minimum(T, z1)
+        if getattr(s, "bulk", False) and top is None:                         # straight generated walls: one post per axis, one ledge per floor
+            for sel, spec in ((~h, mull), (h, heavy)):
+                if spec and sel.any(): s.post(spec[0], w, X[sel], z0, np.full(int(sel.sum()), z1), spec[1], .0, spec[2])
+            if ledge: [s.rail(ledge[0], w, X[:1], X[-1:], z_ - ledge[1] / 2, z_ + ledge[1] / 2, .0, ledge[2]) for z_ in Z]
+            return
         for z_ in range(m):                                                   # mullions follow curved walls storey by storey
             hi = np.minimum(Z[z_ + 1], TT); o = hi > Z[z_] + .1
             for sel, spec in ((o & ~h, mull), (o & h, heavy)):

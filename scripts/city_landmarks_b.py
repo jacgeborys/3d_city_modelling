@@ -46,7 +46,7 @@ def spire_e(): return crescent("Warsaw Spire east", 23, [(-899.4, -73.6), (-908.
 
 def mennica():
     s = Tower("Mennica", 24); s.lite = True; g0 = -3.; A = [(-900.7, -233.4), (-889, -274.2), (-842, -260.2), (-847.8, -238.4), (-874.7, -246), (-879.6, -228)]; B = [(-884.2, -219.4), (-877, -245), (-856.6, -239.4), (-862.9, -214)]
-    grid = dict(storey=3.62, bay=1.45, glass="smoke", mull=("graph", .07, .16), strong=2, heavy=("stone", .30, .42), ledge=("stone", .62, .42), sill=.5, span="stone", lit=.36, vary=.1)
+    grid = dict(storey=3.62, bay=1.42, glass="coal", mull=("graph", .06, .10), strong=6, heavy=("frame", .30, .30), ledge=("frame", .24, .24), sill=0, lit=.16, blind=.06, vary=.05)      # floor-high glass; thin pale line per floor, slim pier every six panes (2022 obliques)
     for P, top, name in ((B, 124, "mennica2"), (A, 131, "mennica")):
         for w in edges(P): s.curtain(w, g0, top, **grid); s.edge("stone", w, 0, g0, top + (4.6 if P is A else 1.4), .8); (s.louvres(w, top, top + 4.6, "steel", 1.45, .3, 1) if P is A else None)
         z = 133.2 if P is A else 124.; s.roof(name, P, z, "darkdeck" if P is A else "terrace"); s.parapet("stone", P, z, z + 2.3 if P is A else z + 1.5)

@@ -19,7 +19,7 @@ IDS = {"slab": [34641], "ilmet": [50470, 161764], "gus": [17905, 28649, 58052, 9
 def clear():
     b = np.load(C.D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [i for v in IDS.values() for i in v])); st = np.r_[0, np.cumsum(b["rn"])[:-1]]; n = {}
     for name, c, o in (("City | walls", b["wv"].mean(1), b["wb"]), ("City | trim", b["tv"].mean(1), b["tb"]), ("City | detail boxes", b["ex"][:, :3] + b["ex"][:, 5:6] * [0, 0, .5], b["eb"]), ("City | roofs", np.add.reduceat(b["rv"], st) / b["rn"][:, None], b["rb"])): n[name[7:]] = T.sink(B.same(c[np.isin(o, ids)]), (name,), -40.)
-    for o in [o for o in bpy.data.objects if o.name.startswith("LM | Warsaw Trade Tower")]: bpy.data.objects.remove(o)
+    for o in [o for o in bpy.data.objects if o.name.startswith(("LM | Warsaw Trade Tower", "LM | Mennica"))]: bpy.data.objects.remove(o)
     print("TOWERS3 old parts", n, flush=True)
 
 
@@ -423,7 +423,8 @@ def square():
     s.drum("statue", *c, .3, z + 8.85, z + 9.15, 10, r1=.36); s.drum("statue", *c, .36, z + 9.15, z + 9.5, 10, r1=.15); s.beam("statue", (*(c + (.6, .3)), z + 8.2), (*(c + (1.3, .1)), z + 7.5), .3); return s
 
 
-BUILD = (slab, ilmet, gus, focus, north_gate, wtt, central, arkady, ratusz, square)
+_m = (C.ROOT / "scripts/city_landmarks_b.py").read_text(encoding="utf8"); exec("def mennica" + _m.split("def mennica")[1].split("\ndef ")[0], L)      # corrected facade: replaces the tower stored in the .blend
+BUILD = (L["mennica"], slab, ilmet, gus, focus, north_gate, wtt, central, arkady, ratusz, square)
 
 
 def build():

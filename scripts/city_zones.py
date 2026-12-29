@@ -30,14 +30,32 @@ def colour(L, rgb, metal):
     c = tuple(int(round(max(20, min(235, v)) / 12) * 12) for v in rgb); k = "z%d_%d_%d%s" % (*c, "m" if metal else ""); L["FIN"].setdefault(k, (tuple(round((v / 255) ** 2.2 * .92, 4) for v in c), .45 if metal else .8, .35 if metal else 0)); return k
 
 
+def courts(Z, b):
+    """Walls city_fix.py put up around opened courtyards and blocks of the listed buildings: (centres, extra pieces per fid) in the pattern of the largest measured zone facing the same way."""
+    J = json.loads((D / "fixes.json").read_text()); mid, more = [], {}; nrm = lambda a, b: np.array([b[1] - a[1], a[0] - b[0]]) / max(np.hypot(b[0] - a[0], b[1] - a[1]), 1e-6)
+    def one(i, p, q, z0, z1):
+        f = str(int(b["fid"][i])); L_ = np.hypot(q[0] - p[0], q[1] - p[1])
+        if f not in Z or L_ < .05 or z1 - z0 < .3: return
+        n = nrm(p, q); s = max(Z[f], key=lambda r: (r["z1"] - r["z0"]) * np.hypot(r["b"][0] - r["a"][0], r["b"][1] - r["a"][1]) * (1.2 + float(n @ nrm(r["a"], r["b"])))); mid.append(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (z0 + z1) / 2)); more.setdefault(f, []).append({**s, "a": list(p), "b": list(q), "z0": z0, "z1": z1, "inferred": True})
+    for c in J["courts"]:
+        for r, top in zip(c["rings"], c["tops"]):
+            for i, t in enumerate(top):
+                if t > -900: one(c["b"], r[(i + 1) % len(r)], r[i], c["floor"] - .6, t + .5)
+    for q in J["blocks"]:
+        for r in q["rings"]: [one(q["b"], r[i], r[(i + 1) % len(r)], q["z0"] - .5, q["z1"] + .9) for i in range(len(r))]
+    return np.array(mid), more
+
+
 def apply():
     import city_special as T, city_towers2 as B, city_towers3
     L = B.L; Z = json.loads((D / "zones.json").read_text()); b = np.load(D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [int(k) for k in Z])); e = b["ex"]; fac = np.isclose(e[:, 4:5], np.outer((.16, .24, .30, .38), (1, .84)).ravel()[None], atol=2e-3).any(1); n = []
     L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]})
     w = read(); me = bpy.data.objects["City | walls"].data; v = w["co"].copy(); hit = np.isin(w["b"], ids); v[hit, :, 2] = -300; me.vertices.foreach_set("co", v.ravel()); me.update()
     for name, c, o in (("City | trim", b["tv"].mean(1), np.isin(b["tb"], ids)), ("City | detail boxes", e[:, :3] + e[:, 5:6] * [0, 0, .5], np.isin(b["eb"], ids) & fac)): n.append(T.sink(B.same(c[o]), (name,), -40.) if o.any() else 0)
+    mid, more = courts(Z, b)
+    if len(mid) and "Fix | walls" in bpy.data.objects: n.append(T.sink(B.same(mid), ("Fix | walls",), -400.)); [Z[k].extend(v) for k, v in more.items()]
     for fid, R in Z.items():
-        s = L["Tower"](f"Zones {fid}", int(fid) % 9973); s.lite = True; top = max(r["z1"] for r in R)
+        s = L["Tower"](f"Zones {fid}", int(fid) % 9973); s.lite = s.bulk = True; top = max(r["z1"] for r in R)
         for r in R:
             q = L["Wall"]([r["a"], r["b"]]); z0, z1, h = r["z0"], r["z1"], r["z1"] - r["z0"]
             if q.w < .25 or h < .4: continue

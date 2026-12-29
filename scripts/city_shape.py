@@ -66,24 +66,33 @@ class Bits:
         n = np.array([-t[1], t[0]]); o = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)]) / 2 * (lx, ly); lo = np.array([[*(p + t * a + n * b), z0] for a, b in o]); hi = np.array([[*(p + (t * a + n * b) * taper), z1] for a, b in o]); s.quads(key, [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)] + [hi])
 
 
+_WZ = set()                                                                      # deck numbers built by city_wz.py
+
+
 def decks():
     if not _B:
         import city_wz
-        for d in json.loads((C.D / "bridges.json").read_text()):
-            c = np.array(d["c"]); mid = c[len(c) // 2]; d["c"] = c; t = np.gradient(c[:, :2], axis=0); d["t"] = t / np.hypot(*t.T)[:, None]; ax = city_wz.AX; far = 1e9
+        for i, d in enumerate(json.loads((C.D / "bridges.json").read_text())):
+            c = np.array(d["c"]); mid = c[len(c) // 2].copy(); d["i"] = i; t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]; ax = city_wz.AX; far = 1e9
             for a, b in zip(ax[:-1], ax[1:]): e = b - a; s = np.clip(((mid[:2] - a) @ e) / (e @ e), 0, 1); far = min(far, np.hypot(*(mid[:2] - a - s * e)))
             along = np.hypot(*(c[-1, :2] - c[0, :2])) > 30 and far < 22 and mid[0] > 1000
-            if "sko-D" in d["name"] or along or np.median(c[:, 2] - c[:, 3]) < 1.2: continue
-            _B.append(d)
+            if "sko-D" in d["name"] or along or np.sort(c[:, 2] - c[:, 3])[-2] < 1.2: ("sko-D" in d["name"] or along) and _WZ.add(i); continue
+            if d["name"] != "Plac Na Rozdrozu":                                   # line moved to the middle between the measured edges; ends run into the ground
+                l, r = np.array(d["l"]), np.array(d["r"]); c[:, :2] += np.c_[-t[:, 1], t[:, 0]] * ((l - r) / 2)[:, None]; t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]; d["h"] = (l + r) / 2; d["w"] = float(np.median(l + r))
+                for k, o in ((0, 1), (len(c) - 1, -1)):
+                    e = float(height(*c[k, :2])) + .1 - c[k, 2]; m = min(5, len(c) // 2)
+                    if abs(e) < 1.8: c[k + o * np.arange(m), 2] += e * (1 - np.arange(m) / m)
+            else: d["h"] = np.full(len(c), d["w"] / 2)
+            d["c"], d["t"] = c, t; _B.append(d)
     return _B
 
 
 def vehicles(q):
     q = np.array(q, np.float32); x, y, yaw = q[..., 0], q[..., 1], q[..., 3]
     for d in decks():
-        c, t, w = d["c"], d["t"], max(d["w"], 6.) / 2 + 1.; near = (x > c[:, 0].min() - w) & (x < c[:, 0].max() + w) & (y > c[:, 1].min() - w) & (y < c[:, 1].max() + w)
+        c, t, w = d["c"], d["t"], float(d["h"].max()) + 1.; near = (x > c[:, 0].min() - w) & (x < c[:, 0].max() + w) & (y > c[:, 1].min() - w) & (y < c[:, 1].max() + w)
         if not near.any(): continue
-        X, Y = x[near], y[near]; e = (X[:, None] - c[:, 0]) ** 2 + (Y[:, None] - c[:, 1]) ** 2; k = e.argmin(1); u = (X - c[k, 0]) * t[k, 0] + (Y - c[k, 1]) * t[k, 1]; v = (Y - c[k, 1]) * t[k, 0] - (X - c[k, 0]) * t[k, 1]; go = np.abs(np.cos(yaw[near] - np.arctan2(t[k, 1], t[k, 0]))) > .9; on = go & (abs(v) < w) & (abs(u) < 5)
+        X, Y = x[near], y[near]; e = (X[:, None] - c[:, 0]) ** 2 + (Y[:, None] - c[:, 1]) ** 2; k = e.argmin(1); u = (X - c[k, 0]) * t[k, 0] + (Y - c[k, 1]) * t[k, 1]; v = (Y - c[k, 1]) * t[k, 0] - (X - c[k, 0]) * t[k, 1]; go = np.abs(np.cos(yaw[near] - np.arctan2(t[k, 1], t[k, 0]))) > .9; on = go & (abs(v) < d["h"][k] + 1.) & (abs(u) < 5)
         s = np.clip(k + u / 6, 0, len(c) - 1); z = q[..., 2][near]; z[on] = np.interp(s[on], np.arange(len(c)), c[:, 2]) + .14; q[..., 2][near] = z
     return q
 
@@ -92,7 +101,7 @@ def under(x, y, over=2.5):
     """True on ground covered by a deck at least `over` metres above it."""
     hit = np.zeros(np.shape(x), bool)
     for d in decks():
-        c, w = d["c"][d["c"][:, 2] - d["c"][:, 3] > over], max(d["w"], 6.) / 2
+        c, w = d["c"][d["c"][:, 2] - d["c"][:, 3] > over], max(float(d["h"].max()), 3.)
         if not len(c): continue
         near = np.flatnonzero((x > c[:, 0].min() - w) & (x < c[:, 0].max() + w) & (y > c[:, 1].min() - w) & (y < c[:, 1].max() + w))
         if len(near): hit[near] |= ((x[near][:, None] - c[:, 0]) ** 2 + (y[near][:, None] - c[:, 1]) ** 2).min(1) < max(w * w, 16)
@@ -108,20 +117,58 @@ def pylons(d):
     return out
 
 
+def streets(b):
+    """Streets, tram and rail tracks over the decks (bridge_roads.json): they carry on the lines of the streets on the ground, so both meet at the bank."""
+    import city_wz, city_rozdroze; by = {d["i"]: d for d in decks()}; sq = city_rozdroze.EDGE; n = 0; ax = city_wz.AX; reach = {i: np.full((2, len(d["c"])), np.nan) for i, d in by.items()}
+    for q in json.loads((C.D / "bridge_roads.json").read_text()):
+        P = np.array([p[:2] for p in q["p"]], float); at = np.array([p[3] for p in q["p"]]); mid = P[len(P) // 2]
+        if set(at) & _WZ or ((P > sq.min(0) - 3) & (P < sq.max(0) + 3)).all(1).any(): continue
+        if mid[0] > 1000 and min(np.hypot(*(mid - a - np.clip(((mid - a) @ (e - a)) / ((e - a) @ (e - a)), 0, 1) * (e - a))) for a, e in zip(ax[:-1], ax[1:])) < 22: continue
+        t = np.gradient(P, axis=0); t /= np.hypot(*t.T)[:, None]; side = np.c_[-t[:, 1], t[:, 0]]; hw = q["w"] / 2; L, R = np.full(len(P), hw), np.full(len(P), hw); z = np.full((len(P), 2), np.nan)
+        for i in set(at) & set(by):
+            d = by[i]; m = np.flatnonzero(at == i); D_ = P[m][:, None] - d["c"][None, :, :2]; k = np.hypot(D_[..., 0], D_[..., 1]).argmin(1); o = D_[np.arange(len(m)), k]; f = (o * d["t"][k]).sum(1); v = o[:, 1] * d["t"][k, 0] - o[:, 0] * d["t"][k, 1]; g = np.sign((t[m] * d["t"][k]).sum(1)); room = d["h"][k] - .22
+            z[m] = np.interp(np.clip(k + f / 6, 0, len(d["c"]) - 1), np.arange(len(d["c"])), d["c"][:, 2])[:, None] + .11; L[m] = np.clip(room - v * g, .4, hw); R[m] = np.clip(room + v * g, .4, hw)
+            for s_, sg in enumerate((1, -1)): np.fmax.at(reach[i][s_], k, v * sg + hw)
+        e = [P + side * L[:, None], P - side * R[:, None]]; off = np.isnan(z[:, 0])
+        for j in (0, 1): z[off, j] = height(*e[j][off].T) + .13
+        A, B = np.c_[e[0], z[:, 0]], np.c_[e[1], z[:, 1]]; at_ = lambda u: B + (A - B) * np.reshape(np.clip((np.asarray(u) + R) / (L + R), 0, 1), (-1, 1)); up = np.array([0, 0, 1.]); n += 1
+        def stripe(key, u, half, lift, keep=slice(None)): a, c_ = at_(u - half) + up * lift, at_(u + half) + up * lift; b.quads(key, np.stack([a[:-1], a[1:], c_[1:], c_[:-1]], 1)[keep])
+        if q["kind"] == "road":
+            stripe("road", (L - R) / 2, (L + R) / 2, 0.)
+            if min(L.min(), R.min()) > 1.6: stripe("paint", L - .35, .07, .02); stripe("paint", .35 - R, .07, .02)
+            lanes = max(1, int(round(2 * hw / 3.4))); dash = np.arange(len(P) - 1) % 3 == 0
+            for i in range(1, lanes): stripe("paint", np.full(len(P), -hw + 2 * hw * i / lanes), .07, .02, dash)
+        else:
+            stripe("bed", (L - R) / 2, (L + R) / 2, 0.); k = max(1, int(round(q["w"] / 3.1)))
+            for i in range(k):
+                for g in (-.72, .72): stripe("track", np.full(len(P), (i - (k - 1) / 2) * 3.1 + g), .05, .1)
+    return n, reach
+
+
 def bridges():
-    S = C.simple; M = {"road": S("Bridge | asphalt", (.150, .147, .140), .85), "bed": S("Bridge | ballast", (.17, .15, .13), .95), "conc": S("Bridge | concrete", (.40, .39, .365), .85), "steel": S("Bridge | steel", (.17, .20, .22), .5, .3), "stone": S("Bridge | stone", (.40, .37, .32), .85), "rail": S("Bridge | railing", (.30, .32, .33), .5, .4), "paint": S("Bridge | paint", (.62, .62, .59), .7), "walk": S("Bridge | walkway", (.33, .32, .30), .85), "white": S("Bridge | pylon", (.62, .62, .60), .6), "track": S("Bridge | track", (.16, .15, .145), .4, .7)}
+    S = C.simple; M = {"road": S("Bridge | asphalt", (.112, .111, .108), .9), "bed": S("Bridge | ballast", (.17, .15, .13), .95), "conc": S("Bridge | concrete", (.40, .39, .365), .85), "steel": S("Bridge | steel", (.17, .20, .22), .5, .3), "stone": S("Bridge | stone", (.40, .37, .32), .85), "rail": S("Bridge | railing", (.30, .32, .33), .5, .4), "paint": S("Bridge | paint", (.62, .62, .59), .7), "walk": S("Bridge | walkway", (.33, .32, .30), .85), "white": S("Bridge | pylon", (.62, .62, .60), .6), "track": S("Bridge | track", (.16, .15, .145), .4, .7)}
     old = bpy.data.objects.get("City | bridges")
     if old: bpy.data.objects.remove(old)
     b = Bits(M); n = 0; done = {}
     import city_rozdroze; city_rozdroze.build()
-    for d in decks():
+    on = {}; Q = json.loads((C.D / "bridge_roads.json").read_text())
+    for q in Q:
+        for i in {v[3] for v in q["p"]}: on.setdefault(i, set()).add(q["kind"])
+    ALL = decks(); n_, wide = streets(b); print("SHAPE streets over decks", n_, flush=True)
+    for d in ALL:
         if d["name"] == city_rozdroze.NAME: continue                              # a square, not a road deck
-        c, t, w, name = d["c"].copy(), d["t"], max(d["w"], 5.), d["name"]; p = c[:, :3].copy(); p[:, 2] += .05; L = (len(c) - 1) * 6; clear = c[:, 2] - c[:, 3]; h = w / 2; side = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; up = np.array([0, 0, 1.]); rail = "rednicow" in name or ("Gda" in name and w < 14); arch = "Poniatow" in name; stay = "tokrzyski" in name or "iekierkow" in name
-        big = d["river"]; deep = 3.2 if big and not (arch or rail or stay) else 1.9 if clear.max() > 4 else .9; b.tube("bed" if rail else "road", p, t, -h, h, -.5, 0.); n += 1
-        for s in (-1, 1): b.tube("conc", p, t, s * h - .22 * (s > 0), s * h + .22 * (s < 0), -.75, .28); b.tube("rail", p, t, s * (h - .16) - .03, s * (h - .16) + .03, .28, 1.12, False)
-        if w > 14 and not rail: [b.tube("walk", p, t, *sorted((s * (h - .3), s * (h - 2.6))), 0., .16) for s in (-1, 1)]
+        c, t, w, name = d["c"].copy(), d["t"], d["w"], d["name"]; p = c[:, :3].copy(); p[:, 2] += .05; L = (len(c) - 1) * 6; clear = c[:, 2] - c[:, 3]; h = w / 2; E = d["h"][:, None]; kinds = on.get(d["i"], set()); side = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; up = np.array([0, 0, 1.]); rail = "rednicow" in name or ("Gda" in name and w < 14) or kinds == {"rail"}; arch = "Poniatow" in name; stay = "tokrzyski" in name or "iekierkow" in name
+        big = d["river"]; deep = 3.2 if big and not (arch or rail or stay) else 1.9 if clear.max() > 4 else .9; b.tube("bed" if rail else "road", p, t, -E, E, -.5, 0.); n += 1
+        for s, joint in ((1, d["jl"]), (-1, d["jr"])):                            # no parapet along the edge shared with a twin deck
+            if not joint: b.tube("conc", p, t, *((E - .22, E) if s > 0 else (-E, .22 - E)), -.75, .28); b.tube("rail", p, t, s * (E - .16) - .03, s * (E - .16) + .03, .28, 1.12, False)
+        for s, joint, far in ((1, d["jl"], wide[d["i"]][0]), (-1, d["jr"], wide[d["i"]][1])):      # footway where the deck is at least 2 m wider than the street on it; else asphalt up to the parapet
+            q = np.isfinite(far)
+            if rail or joint or q.sum() < 2: continue
+            f = np.interp(np.arange(len(p)), np.flatnonzero(q), far[q])[:, None]
+            if np.median(E - f) > 2.: f = np.minimum(np.maximum(f + .3, E - 5.), E - .8); b.tube("walk", p, t, *((f, E - .22) if s > 0 else (.22 - E, -f)), 0., .2)
         ln = lambda u, half, a, z=.03: b.quads("paint", np.stack([p[:-1][a] + side[:-1][a] * (u - half) + up * z, p[1:][a] + side[1:][a] * (u - half) + up * z, p[1:][a] + side[1:][a] * (u + half) + up * z, p[:-1][a] + side[:-1][a] * (u + half) + up * z], 1)); all_ = np.ones(len(p) - 1, bool); dash = np.arange(len(p) - 1) % 2 == 0
-        if rail: [b.tube("track", p, t, u - .05, u + .05, .0, .17, False) for u in ((-h * .5 - .72, -h * .5 + .72, h * .5 - .72, h * .5 + .72) if w > 9 else (-.72, .72))]
+        if kinds: pass
+        elif rail: [b.tube("track", p, t, u - .05, u + .05, .0, .17, False) for u in ((-h * .5 - .72, -h * .5 + .72, h * .5 - .72, h * .5 + .72) if w > 9 else (-.72, .72))]
         elif w > 6.5:
             e = h - (3. if w > 14 else .9); [ln(s * e, .08, all_) for s in (-1, 1)]; lanes = max(2, int(2 * e / 3.4)); [ln(-e + 2 * e * i / lanes, .07, all_ if i * 2 == lanes else dash) for i in range(1, lanes)]
         for u in ((-.36 * w, -.12 * w, .12 * w, .36 * w) if w > 12 else (-.27 * w, .27 * w)): b.tube("conc" if not big or stay else "steel", p, t, u - .3, u + .3, -deep, -.45)
