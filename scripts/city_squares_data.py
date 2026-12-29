@@ -73,7 +73,7 @@ def main():
             for p in P:
                 q = [np.round((np.array(k.coords)[:, :2] - (ox, oy)) * (16 / r, -16 / r)).astype(np.int32) for k in (p.exterior, *p.interiors)]; z = np.zeros_like(m); cv2.fillPoly(z, q, 1, shift=4); m |= z
             return m > 0
-        cut = g[i0:i1, j0:j1].astype(np.float32); old = [cv2.resize(cut[..., k], (W, H), interpolation=cv2.INTER_LINEAR) > 128 for k in (2, 1, 0, 3)]; B = draw(S.get("building", [])); green = draw(S.get("garden", []) + S.get("grass", []) + S.get("flowers", [])) & ~B; pave = draw(S.get("pave", [])) & ~green; park = draw(S.get("parking", [])) & ~green & ~B; light = park & ~old[0] & old[1]; park &= ~light;      # a car park the photo shows as concrete stays pale
+        cut = g[i0:i1, j0:j1].astype(np.float32); old = [cv2.resize(cut[..., k], (W, H), interpolation=cv2.INTER_LINEAR) > 128 for k in (2, 1, 0, 3)]; B = draw(S.get("building", [])); green = draw(S.get("garden", []) + S.get("grass", []) + S.get("flowers", [])) & ~B; pave = draw(S.get("pave", [])) & ~green; park = draw(S.get("parking", [])) & ~green & ~B; light = park & ~old[0] & old[1] & (n != "bankowy"); park &= ~light;      # a car park the photo shows as concrete stays pale
         site = draw([shapely.Polygon(SITE)]) if n == "bankowy" else np.zeros_like(B); zone = pave | site
         A = (old[0] & ~zone & ~green) | park; L = (old[3] & ~zone & ~park & ~A) | green; P = (old[1] & ~L & ~A) | (zone & ~green & ~A); pit = draw(S.get("site", [])) & ~B; A &= ~pit; L &= ~pit; P &= ~pit; So = (old[2] & ~A & ~L & ~P) | pit
         for k, m in ((2, A), (1, P), (0, So), (3, L)):
