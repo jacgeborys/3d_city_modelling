@@ -55,10 +55,12 @@ def thin_trees():
 def marks():
     """Paint, rails and track beds, dropped on the terrain mesh by ray."""
     o = bpy.data.objects["City | ground"]; me = o.data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t)
-    tree = BVHTree.FromPolygons(v.reshape(-1, 3).tolist(), t.reshape(-1, 3).tolist()); M = np.load(D / "marks.npz"); q, k = M["quads"], M["kind"]; down = Vector((0, 0, -1)); z = np.empty(q.shape[:2], np.float32)
-    for i, f in enumerate(q.tolist()):
+    tree = "wz" not in o and BVHTree.FromPolygons(v.reshape(-1, 3).tolist(), t.reshape(-1, 3).tolist()); M = np.load(D / "marks.npz"); q, k = M["quads"], M["kind"]; down = Vector((0, 0, -1)); z = np.empty(q.shape[:2], np.float32)
+    for i, f in enumerate(q.tolist() if "wz" not in o else ()):
         for j, (a, b) in enumerate(f): h = tree.ray_cast(Vector((a, b, 500)), down)[0]; z[i, j] = h.z if h else -999
-    ok = (z.min(1) > -900) & (np.ptp(z, 1) < 1.4)      # nothing painted on a wall
+    if "wz" in o: import city_shape as H; z = H.height(q[..., 0], q[..., 1]).astype(np.float32); ok_ = ~H.under(*q.mean(1).T)
+    else: ok_ = True
+    ok = ok_ & (z.min(1) > -900) & (np.ptp(z, 1) < 1.4)      # nothing painted on a wall
     if "wz" in o: ok &= ~__import__("city_wz").on_route(*q.mean(1).T)
     q, k, z = q[ok], k[ok], z[ok]; z += np.array([.09, .14, .05, .05])[k][:, None]
     mats = [simple("Ground | paint", (.60, .60, .57), .7), simple("Ground | rail", (.20, .19, .18), .35, .8), simple("Ground | tram bed", (.150, .145, .138), .9), simple("Ground | ballast", (.125, .108, .092), .95)]

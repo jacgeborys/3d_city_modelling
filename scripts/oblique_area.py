@@ -11,7 +11,9 @@ import cv2
 import numpy as np
 from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[1]; RAW = ROOT / "data/raw/ukosne_tiles"; Z = 20; S = 1.05; OX, OY = 636409., 487105.
-AREAS = {"stadium": (2920, 520, 3540, 1160), "oldtown": (720, 1340, 1340, 2110)}      # local box, room for the lean of the picture included
+AREAS = {"stadium": (2920, 520, 3540, 1160), "oldtown": (720, 1340, 1340, 2110),
+         "blue": (170, 1140, 360, 1340), "intraco": (-260, 2300, 40, 2500), "unii": (1450, -2350, 1650, -2150), "babka": (-1120, 2250, -920, 2450), "ochota": (-3000, -820, -2740, -600), "powazkowska": (-430, 2520, -230, 2760), "metropol": (560, 200, 720, 360), "hoza": (1190, -1940, 1390, -1740), "smolna": (930, -460, 1130, -160),
+         "river": (1080, 300, 1900, 1700, "ES")}      # local box, room for the lean of the picture included
 D = {"N": (0, 1), "E": (1, 0), "S": (0, -1), "W": (-1, 0)}; _g = Transformer.from_crs(2180, 3857, always_xy=True).transform; HALF = 20037508.342789244
 
 
@@ -19,8 +21,8 @@ def px(x, y): a, b = _g(np.asarray(x, float) + OX, np.asarray(y, float) + OY); k
 
 
 def fetch(area):
-    x0, y0, x1, y1 = AREAS[area]; X, Y = px([x0, x1, x0, x1], [y0, y0, y1, y1]); I = range(int(X.min() // 256), int(X.max() // 256) + 1); J = range(int(Y.min() // 256), int(Y.max() // 256) + 1); t = time.time()
-    jobs = [(k, i, j) for k in D for i in I for j in J if not (RAW / area / k / f"{i}_{j}.jpg").exists()]; [(RAW / area / k).mkdir(parents=True, exist_ok=True) for k in D]; print(area, len(jobs), "tiles to fetch", flush=True)
+    x0, y0, x1, y1 = AREAS[area][:4]; dirs = (*AREAS[area], "NESW")[4]; X, Y = px([x0, x1, x0, x1], [y0, y0, y1, y1]); I = range(int(X.min() // 256), int(X.max() // 256) + 1); J = range(int(Y.min() // 256), int(Y.max() // 256) + 1); t = time.time()
+    jobs = [(k, i, j) for k in dirs for i in I for j in J if not (RAW / area / k / f"{i}_{j}.jpg").exists()]; [(RAW / area / k).mkdir(parents=True, exist_ok=True) for k in D]; print(area, len(jobs), "tiles to fetch", flush=True)
     def one(a):
         k, i, j = a
         for n in range(3):

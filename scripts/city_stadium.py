@@ -84,4 +84,4 @@ def build(ground=None):
 
 
 def terrain():
-    T = np.load(C.D / "terrain.npz"); d, s, h, c = T["dem"], float(T["step"]), float(T["half"]), T["centre"]; return lambda x, y: float(d[int((y - c[1] + h) / s), int((x - c[0] + h) / s)])
+    T = np.load(C.D / "terrain_v2.npz"); d, s, h, c = T["dem"], float(T["step"]), float(T["half"]), T["centre"]; return lambda x, y: float(d[int((y - c[1] + h) / s), int((x - c[0] + h) / s)])

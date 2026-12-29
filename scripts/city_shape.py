@@ -1,0 +1,154 @@
+"""Measured terrain, river slope and bridges in the city scene (Blender, in memory; used by city_aerials.py --real2, before city_ground_mat.marks()).
+
+height(x, y)   z of the ground mesh itself (same triangles), for paint, trees, cars, walls
+fine(v, q, keep)   the 4 m cells of terrain_v2.npz, called by city_wz.ground()
+seat()         river tilted as measured, ponds at their measured level; seat_walls() wall bases down to the ground
+bridges()      every bridge and viaduct on its measured deck line (bridges.json); W-Z bridge stays with city_wz.py
+vehicles(q)    z of vehicles on those decks
+Measured: terrain (NMT 1 m, LiDAR 1 m on the riverside), deck lines, pylon places and tops. BDOT: deck widths. Inferred: girder depth, pier places, arches, truss pattern, cables.
+"""
+import json, math
+import bpy
+import numpy as np
+import city_build as C
+_T, _B = {}, []
+DROP = .15                                                                       # the ground mesh lies this much under the terrain numbers
+
+
+def data():
+    if not _T:
+        _T.update({k: v for k, v in np.load(C.D / "terrain_v2.npz").items()}); n = _T["dem"].shape[0]; _T["n"] = n; _T["west"], _T["south"] = (float(_T["centre"][i]) - float(_T["half"]) for i in (0, 1)); m = np.zeros((n - 1, n - 1), bool); m[_T["cells"][:, 1], _T["cells"][:, 0]] = True; _T["is"] = m
+    return _T
+
+
+def tri(z, a, b):
+    """Height on quads split along their (0,0)-(1,1) diagonal, as Blender draws them."""
+    i, j = np.clip(np.floor(a).astype(int), 0, z.shape[1] - 2), np.clip(np.floor(b).astype(int), 0, z.shape[0] - 2); f, g = a - i, b - j; p, q, r, s = z[j, i], z[j, i + 1], z[j + 1, i + 1], z[j + 1, i]
+    return np.where(f >= g, p + (q - p) * f + (r - q) * g, p + (s - p) * g + (r - s) * f)
+
+
+def height(x, y):
+    import city_wz; t = data(); x, y = np.asarray(x, float), np.asarray(y, float); st, k = float(t["step"]), int(t["k"]); a, b = (x - t["west"]) / st, (y - t["south"]) / st; i, j = np.clip(np.floor(a).astype(int), 0, t["n"] - 2), np.clip(np.floor(b).astype(int), 0, t["n"] - 2)
+    z = np.where(t["is"][j, i], tri(t["fine"], a * k, b * k), tri(t["dem"], a, b)) - DROP; w = city_wz.bilinear(x, y); return np.where(np.isfinite(w), w, z)
+
+
+def fine(v, q, keep, wz):
+    """v grid vertices (z replaced), q its faces, keep mask; wz cells stay with the 1 m patch. -> extra vertices, extra faces (indices from 0)."""
+    t = data(); n, k, st = t["n"], int(t["k"]), float(t["step"]); v[:, 2] = t["dem"].ravel() - DROP; m = t["is"].copy(); m[wz[:, 1], wz[:, 0]] = False; keep &= ~m.ravel(); j, i = np.nonzero(np.repeat(np.repeat(m, k, 0), k, 1)); w = t["fine"].shape[1]
+    f = np.stack([j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i], 1); used, at = np.unique(f, return_inverse=True); return np.c_[t["west"] + used % w * st / k, t["south"] + used // w * st / k, t["fine"].ravel()[used] - DROP], at.reshape(-1, 4)
+
+
+def seat():
+    t = data(); o = bpy.data.objects["City | water"]; v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); lv = t["river"]; old, new = t["pond"][:, 0].astype(np.float32), t["pond"][:, 1]; riv = abs(v[:, 2] - float(t["level"])) < .02
+    k = np.abs(v[:, 2][:, None] - old[None]).argmin(1); v[:, 2] = np.where(riv, np.interp(v[:, 1], lv[:, 0], lv[:, 1]), new[k]); o.data.vertices.foreach_set("co", v.ravel()); o.data.update()
+    print("SHAPE river", lv[:, 1].round(1).tolist(), flush=True)
+
+
+def seat_walls():
+    """Walls that would end above the new ground go down to it. Lowest walls are those that start near the old terrain."""
+    t = data(); old = np.load(C.D / "terrain.npz")["dem"]; me = bpy.data.objects["City | walls"].data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 4, 3); x, y, z = v[:, :2, 0], v[:, :2, 1], v[:, :2, 2]; st = float(t["step"])
+    base = (z < tri(old, (x - t["west"]) / st, (y - t["south"]) / st) + .8).all(1) & (z > -60).all(1); g = height(x, y); f = base[:, None] & (z > g - .25); v[:, :2, 2] = np.where(f, g - .5, z); me.vertices.foreach_set("co", v.ravel()); me.update(); print("SHAPE walls brought down to the ground", int(f.any(1).sum()), "of", int(base.sum()), flush=True)
+
+
+# ---------------------------------------------------------------- bridges
+class Bits:
+    def __init__(s, keys): s.k = {k: i for i, k in enumerate(keys)}; s.v, s.m = [], []
+    def quads(s, key, q): q = np.asarray(q, float).reshape(-1, 4, 3); s.v.append(q); s.m.append(np.full(len(q), s.k[key]))
+    def band(s, key, a, b): s.quads(key, np.stack([a[:-1], a[1:], b[1:], b[:-1]], 1))      # between two lines of points
+    def tube(s, key, c, t, u0, u1, z0, z1, ends=True):
+        """Box sweep along points c (x, y, z) with side vector n from t; u across, z relative."""
+        n = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; P = lambda u, z: c + n * u + np.array([0, 0, 1.]) * np.reshape(z, (-1, 1)); a, b, d, e = P(u0, z0), P(u1, z0), P(u1, z1), P(u0, z1); s.band(key, b, a); s.band(key, a, e); s.band(key, e, d); s.band(key, d, b)
+        if ends: s.quads(key, [[a[0], b[0], d[0], e[0]], [b[-1], a[-1], e[-1], d[-1]]])
+    def beam(s, key, p, q, w):
+        p, q = np.array(p, float), np.array(q, float); d = (q - p) / max(np.linalg.norm(q - p), 1e-6); a = np.cross(d, (0, 0, 1.)); a = a / np.linalg.norm(a) if np.linalg.norm(a) > 1e-3 else np.array([1., 0, 0]); b = np.cross(d, a); r = [a + b, b - a, -a - b, a - b]
+        s.quads(key, [[p + r[i] * w / 2, p + r[(i + 1) % 4] * w / 2, q + r[(i + 1) % 4] * w / 2, q + r[i] * w / 2] for i in range(4)])
+    def block(s, key, p, t, lx, ly, z0, z1, taper=1.):
+        n = np.array([-t[1], t[0]]); o = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)]) / 2 * (lx, ly); lo = np.array([[*(p + t * a + n * b), z0] for a, b in o]); hi = np.array([[*(p + (t * a + n * b) * taper), z1] for a, b in o]); s.quads(key, [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)] + [hi])
+
+
+def decks():
+    if not _B:
+        import city_wz
+        for d in json.loads((C.D / "bridges.json").read_text()):
+            c = np.array(d["c"]); mid = c[len(c) // 2]; d["c"] = c; t = np.gradient(c[:, :2], axis=0); d["t"] = t / np.hypot(*t.T)[:, None]; ax = city_wz.AX; far = 1e9
+            for a, b in zip(ax[:-1], ax[1:]): e = b - a; s = np.clip(((mid[:2] - a) @ e) / (e @ e), 0, 1); far = min(far, np.hypot(*(mid[:2] - a - s * e)))
+            along = np.hypot(*(c[-1, :2] - c[0, :2])) > 30 and far < 22 and mid[0] > 1000
+            if "sko-D" in d["name"] or along or np.median(c[:, 2] - c[:, 3]) < 1.2: continue
+            _B.append(d)
+    return _B
+
+
+def vehicles(q):
+    q = np.array(q, np.float32); x, y, yaw = q[..., 0], q[..., 1], q[..., 3]
+    for d in decks():
+        c, t, w = d["c"], d["t"], max(d["w"], 6.) / 2 + 1.; near = (x > c[:, 0].min() - w) & (x < c[:, 0].max() + w) & (y > c[:, 1].min() - w) & (y < c[:, 1].max() + w)
+        if not near.any(): continue
+        X, Y = x[near], y[near]; e = (X[:, None] - c[:, 0]) ** 2 + (Y[:, None] - c[:, 1]) ** 2; k = e.argmin(1); u = (X - c[k, 0]) * t[k, 0] + (Y - c[k, 1]) * t[k, 1]; v = (Y - c[k, 1]) * t[k, 0] - (X - c[k, 0]) * t[k, 1]; go = np.abs(np.cos(yaw[near] - np.arctan2(t[k, 1], t[k, 0]))) > .9; on = go & (abs(v) < w) & (abs(u) < 5)
+        s = np.clip(k + u / 6, 0, len(c) - 1); z = q[..., 2][near]; z[on] = np.interp(s[on], np.arange(len(c)), c[:, 2]) + .14; q[..., 2][near] = z
+    return q
+
+
+def under(x, y, over=2.5):
+    """True on ground covered by a deck at least `over` metres above it."""
+    hit = np.zeros(np.shape(x), bool)
+    for d in decks():
+        c, w = d["c"][d["c"][:, 2] - d["c"][:, 3] > over], max(d["w"], 6.) / 2
+        if not len(c): continue
+        near = np.flatnonzero((x > c[:, 0].min() - w) & (x < c[:, 0].max() + w) & (y > c[:, 1].min() - w) & (y < c[:, 1].max() + w))
+        if len(near): hit[near] |= ((x[near][:, None] - c[:, 0]) ** 2 + (y[near][:, None] - c[:, 1]) ** 2).min(1) < max(w * w, 16)
+    return hit
+
+
+def pylons(d):
+    """Pylons of the cable-stayed bridges from the things standing high over the deck: [(place on the line, top)]."""
+    q = [t for t in d["tops"] if t[2] > 5]; out = []
+    for t in sorted(q, key=lambda t: -t[2]):
+        k = int(np.hypot(d["c"][:, 0] - t[0], d["c"][:, 1] - t[1]).argmin())
+        if all(abs(k - o[0]) > 15 for o in out): out.append((k, t[2]))
+    return out
+
+
+def bridges():
+    S = C.simple; M = {"road": S("Bridge | asphalt", (.150, .147, .140), .85), "bed": S("Bridge | ballast", (.17, .15, .13), .95), "conc": S("Bridge | concrete", (.40, .39, .365), .85), "steel": S("Bridge | steel", (.17, .20, .22), .5, .3), "stone": S("Bridge | stone", (.40, .37, .32), .85), "rail": S("Bridge | railing", (.30, .32, .33), .5, .4), "paint": S("Bridge | paint", (.62, .62, .59), .7), "walk": S("Bridge | walkway", (.33, .32, .30), .85), "white": S("Bridge | pylon", (.62, .62, .60), .6), "track": S("Bridge | track", (.16, .15, .145), .4, .7)}
+    old = bpy.data.objects.get("City | bridges")
+    if old: bpy.data.objects.remove(old)
+    b = Bits(M); n = 0; done = {}
+    for d in decks():
+        c, t, w, name = d["c"].copy(), d["t"], max(d["w"], 5.), d["name"]; p = c[:, :3].copy(); p[:, 2] += .05; L = (len(c) - 1) * 6; clear = c[:, 2] - c[:, 3]; h = w / 2; side = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; up = np.array([0, 0, 1.]); rail = "rednicow" in name or ("Gda" in name and w < 14); arch = "Poniatow" in name; stay = "tokrzyski" in name or "iekierkow" in name
+        big = d["river"]; deep = 3.2 if big and not (arch or rail or stay) else 1.9 if clear.max() > 4 else .9; b.tube("bed" if rail else "road", p, t, -h, h, -.5, 0.); n += 1
+        for s in (-1, 1): b.tube("conc", p, t, s * h - .22 * (s > 0), s * h + .22 * (s < 0), -.75, .28); b.tube("rail", p, t, s * (h - .16) - .03, s * (h - .16) + .03, .28, 1.12, False)
+        if w > 14 and not rail: [b.tube("walk", p, t, *sorted((s * (h - .3), s * (h - 2.6))), 0., .16) for s in (-1, 1)]
+        ln = lambda u, half, a, z=.03: b.quads("paint", np.stack([p[:-1][a] + side[:-1][a] * (u - half) + up * z, p[1:][a] + side[1:][a] * (u - half) + up * z, p[1:][a] + side[1:][a] * (u + half) + up * z, p[:-1][a] + side[:-1][a] * (u + half) + up * z], 1)); all_ = np.ones(len(p) - 1, bool); dash = np.arange(len(p) - 1) % 2 == 0
+        if rail: [b.tube("track", p, t, u - .05, u + .05, .0, .17, False) for u in ((-h * .5 - .72, -h * .5 + .72, h * .5 - .72, h * .5 + .72) if w > 9 else (-.72, .72))]
+        elif w > 6.5:
+            e = h - (3. if w > 14 else .9); [ln(s * e, .08, all_) for s in (-1, 1)]; lanes = max(2, int(2 * e / 3.4)); [ln(-e + 2 * e * i / lanes, .07, all_ if i * 2 == lanes else dash) for i in range(1, lanes)]
+        for u in ((-.36 * w, -.12 * w, .12 * w, .36 * w) if w > 12 else (-.27 * w, .27 * w)): b.tube("conc" if not big or stay else "steel", p, t, u - .3, u + .3, -deep, -.45)
+        gap = 62. if arch else 90. if big and not rail else 82. if rail and big else 27.; ns = max(1, round(L / gap)); ks = np.round(np.linspace(0, len(c) - 1, ns + 1)).astype(int); masts = pylons(d) if stay else []
+        for i, k in enumerate(ks):                                                # piers and abutments
+            if clear[k] < 3.2 or any(abs(k - m[0]) < 4 for m in masts): continue
+            wet = big and c[k, 3] < -36.; g = -46. if big and 0 < i < ns else c[k, 3] - 1.5; q = c[k, :2]
+            if arch or (big and rail): b.block("stone", q, t[k], 4.6, w + 3., g, c[k, 2] - (7.5 if arch and big else deep), .93); arch and b.block("stone", q, t[k], 3., w + .6, c[k, 2] - 7.6, c[k, 2] - .5)
+            elif big: b.block("conc", q, t[k], 3.4, w * .8, g, c[k, 2] - deep)
+            elif w > 12: [b.block("conc", q + np.array([-t[k][1], t[k][0]]) * u, t[k], 1.2, 1.6, g, c[k, 2] - deep) for u in (-.3 * w, 0, .3 * w)]; b.block("conc", q, t[k], 1.4, w * .82, c[k, 2] - deep - 1., c[k, 2] - deep)
+            else: b.block("conc", q, t[k], 1.2, w * .42, g, c[k, 2] - deep)
+        for k in (0, len(c) - 1):
+            if clear[k] > .8: b.block("conc", c[k, :2], t[k], 1.6, w, c[k, 3] - 1.5, c[k, 2] - .5)
+        if arch and big:                                                          # steel arches under the deck, spandrel posts
+            for a, e in zip(ks[:-1], ks[1:]):
+                f = np.linspace(0, 1, 17); X = a + (e - a) * f; P = np.stack([np.interp(X, np.arange(len(c)), c[:, i]) for i in range(3)], 1); N = np.stack([np.interp(X, np.arange(len(c)), side[:, i]) for i in range(3)], 1); rise = 7. * (1 - (2 * f - 1) ** 2) - 8.2
+                for u in np.linspace(-.42, .42, 6) * w:
+                    R = P + N * u + up * rise[:, None]; [b.beam("steel", R[i], R[i + 1], .75) for i in range(16)]; [b.beam("steel", R[i], P[i] + N[i] * u + up * -1., .3) for i in range(1, 16) if rise[i] < -2]
+        if rail and big:                                                          # lattice girders along both sides
+            for s in (-1, 1):
+                q = p + side * s * (h + .3); m_ = len(q); lo, hi = q + up * -.6, q + up * 7.4; [b.beam("steel", l[i], l[i + 1], .55) for l in (lo, hi) for i in range(m_ - 1)]; [b.beam("steel", lo[i], hi[i + 1], .36) if i % 2 else b.beam("steel", hi[i], lo[i + 1], .36) for i in range(m_ - 1)]; [b.beam("steel", lo[i], hi[i], .3) for i in range(m_)]
+            [b.beam("steel", p[i] + side[i] * (h + .3) + up * 7.4, p[i] - side[i] * (h + .3) + up * 7.4, .3) for i in range(0, len(p), 1)]
+        for k, top in masts:                                                      # A or H pylon at its measured place and height, cables fanning to the deck edges
+            twin = "iekierkow" in name; n_ = side[k]; foot = [np.array([*c[k, :2], -44.]) + n_ * s * (h + (4. if twin else 9.)) for s in (-1, 1)]; head = [np.array([*c[k, :2], top]) + n_ * s * (h * .55 if twin else .8) for s in (-1, 1)]
+            for f, g in zip(foot, head): [b.beam("white", f + (g - f) * i / 6, f + (g - f) * (i + 1) / 6, 4.2 - i * .35) for i in range(6)]
+            zc = c[k, 2]; tie = lambda z: [f + (g - f) * (z - f[2]) / (g[2] - f[2]) for f, g in zip(foot, head)]; b.beam("white", *tie(zc - 3.4), 3.); twin and b.beam("white", *tie(zc + (top - zc) * .62), 2.6)
+            reach = [i for i in range(k - 26, k + 27, 2) if 0 <= i < len(c) and abs(i - k) >= 4]
+            for i in reach:
+                f = abs(i - k) / 26
+                for s, (a, g) in enumerate(zip(foot, head)): z = zc + (top - zc) * (.60 + .37 * f); b.beam("rail", a + (g - a) * (z - a[2]) / (g[2] - a[2]), p[i] + side[i] * (h - .4) * (-1 if s == 0 else 1) + up * .2, .16)
+        done[name or "-"] = done.get(name or "-", 0) + 1
+    V = np.vstack(b.v); o = C.mesh("Special | bridges", V.reshape(-1, 3), np.full(len(V), 4), mats=list(M.values()), face_mat=np.concatenate(b.m)); print("SHAPE bridges", n, "faces", len(V), "pylons", {d["name"][5:20]: [(int(k), round(t)) for k, t in pylons(d)] for d in decks() if d["river"] and pylons(d)}, flush=True); return o

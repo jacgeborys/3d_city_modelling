@@ -24,10 +24,10 @@ def patch():
 
 def bilinear(x, y):
     p = patch(); z = p["z"]; m = p["mask"]; a, b = np.asarray(x, float) - float(p["x0"]), np.asarray(y, float) - float(p["y0"]); i, j = np.floor(a).astype(int), np.floor(b).astype(int); ok = (i >= 0) & (j >= 0) & (i < m.shape[1]) & (j < m.shape[0]); i, j = np.where(ok, i, 0), np.where(ok, j, 0); ok &= m[j, i]; f, g = a - i, b - j
-    return np.where(ok, (z[j, i] * (1 - f) + z[j, i + 1] * f) * (1 - g) + (z[j + 1, i] * (1 - f) + z[j + 1, i + 1] * f) * g, np.nan)
+    return np.where(ok, __import__("city_shape").tri(z, i + f, j + g), np.nan)
 
 
-def east_ground(): t = np.load(C.D / "terrain.npz"); p = A + T * (END + RAMP); s, h, c = float(t["step"]), float(t["half"]), t["centre"]; return float(t["dem"][int((p[1] - c[1] + h) / s), int((p[0] - c[0] + h) / s)])
+def east_ground(): t = np.load(C.D / "terrain_v2.npz"); p = A + T * (END + RAMP); s, h, c = float(t["step"]), float(t["half"]), t["centre"]; return float(t["dem"][int((p[1] - c[1] + h) / s), int((p[0] - c[0] + h) / s)])
 
 
 def height(q):
@@ -51,8 +51,8 @@ def ground():
     z, m = p["z"], p["mask"]; j, i = np.nonzero(m); w = z.shape[1]; at = np.full(z.size, -1); f = np.stack([j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i], 1); x, y = i + float(p["x0"]) + .5, j + float(p["y0"]) + .5; h = z.ravel()[f]; mouth = np.zeros(len(f), bool)
     for c, d in ((WEST, WEST - EAST), (EAST, EAST - WEST)):                       # the steep faces across the road at each portal make room for the arch
         d = d / np.hypot(*d); a, b = (x - c[0]) * d[0] + (y - c[1]) * d[1], (y - c[1]) * d[0] - (x - c[0]) * d[1]; mouth |= (abs(b) < HALF + .5) & (abs(a) < 6) & (h.min(1) < c_level(c) + 5) & (np.ptp(h, 1) > 1.)
-    f = f[~mouth]; used = np.unique(f); at[used] = np.arange(len(used)); nv = np.c_[used % w + float(p["x0"]), used // w + float(p["y0"]), z.ravel()[used]]; mat = list(me.materials); name = me.name; faces = np.vstack([q[keep], at[f] + len(v)])
-    new = C.mesh("WZ ground", np.vstack([v, nv]), np.full(len(faces), 4), faces, mat, smooth=True); o.data = new.data; bpy.data.objects.remove(new); bpy.data.meshes.remove(me); o.data.name = name; o["wz"] = 1; print("WZ ground cells", int((~keep).sum()), "faces", len(f), "opened at the portals", int(mouth.sum()), flush=True)
+    more, extra = __import__("city_shape").fine(v, q, keep, p["cells"]); f = f[~mouth]; used = np.unique(f); at[used] = np.arange(len(used)); nv = np.c_[used % w + float(p["x0"]), used // w + float(p["y0"]), z.ravel()[used]]; mat = list(me.materials); name = me.name; faces = np.vstack([q[keep], at[f] + len(v), extra + len(v) + len(nv)])
+    new = C.mesh("WZ ground", np.vstack([v, nv, more]), np.full(len(faces), 4), faces, mat, smooth=True); o.data = new.data; bpy.data.objects.remove(new); bpy.data.meshes.remove(me); o.data.name = name; o["wz"] = 1; print("WZ ground cells", int((~keep).sum()), "faces", len(f), "opened at the portals", int(mouth.sum()), flush=True)
 
 
 def c_level(c): return RW if c is WEST else RE
@@ -157,7 +157,18 @@ def bridge(m):
             v = s * (10. if u < -30 else 7.6); z = zt(u); box("mast", u - .1, u + .1, v - .1, v + .1, z, z + 11.3); m.beam("mast", P(u, v, z + 11.3), P(u, v - s * 2.3, z + 11.6), .1, .1); box("mast", u - .14, u + .14, v - s * 2.3 - .45, v - s * 2.3 + .45, z + 11.5, z + 11.68)
 
 
+def quay(m):
+    """Boulevards: river wall and the wall between promenade and street on their measured lines, with coping; benches of stone steps are left out."""
+    q = patch()["quay"]; ok = q[:, 6] > .5; ok &= np.isfinite(bilinear(q[:, 0], q[:, 1])) & np.isfinite(bilinear(q[:, 2], q[:, 3]))
+    for i in np.flatnonzero(ok[:-1] & ok[1:]):
+        a, b = q[i], q[i + 1]
+        for k, z0, za, zb, w in ((0, -41., a[4], b[4], 1.5), (2, min(a[4], b[4]) - 1., a[5], b[5], 1.3)):
+            m.beam("wall", (*a[k:k + 2], za + .1), (*b[k:k + 2], zb + .1), w, max(za, zb) - z0); m.beam("trim", (*a[k:k + 2], za + .32), (*b[k:k + 2], zb + .32), w + .3, .3)
+            if k: [m.beam("rail", (*a[k:k + 2], za + h), (*b[k:k + 2], zb + h), .06, .06) for h in (.85, 1.3)]; m.beam("rail", (*a[k:k + 2], za + 1.35), (a[k] + .06, a[k + 1], za + 1.35), .07, 1.1)
+
+
 def remove_old():
+    if "City | bridges" not in bpy.data.objects: return 0
     o = bpy.data.objects["City | bridges"]; v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", v); b = v.reshape(-1, 8, 3); c = b.mean(1)[:, :2] - A; u, w = c @ T, c @ N_; hit = (u > -260) & (u < END + RAMP + 10) & (abs(w) < 16); b[hit, :, 2] = -300; o.data.vertices.foreach_set("co", v); o.data.update(); return int(hit.sum())
 
 
@@ -166,4 +177,4 @@ def build():
         "dim": S("WZ | lining near", (.10, .095, .085), .8), "dark": S("WZ | lining", (.022, .021, .019), .9), "black": S("WZ | lining deep", (.004, .004, .004), 1.), "lamp": S("WZ | tunnel lamp", (.8, .7, .5), .5, 0., (1., .80, .52), 3., 1.6)}
     n = remove_old(); m = Parts(M); d = (EAST - WEST) / np.hypot(*(EAST - WEST)); e = np.array([.9946, .1033]); w = np.array([-.986, -.167]); portal(m, EAST, e, RE, -8.9, -12.5, 21., 3.2); portal(m, WEST, w, RW, -7.2, -14.5, 17.5); tunnel(m)
     b = np.array([-e[1], e[0]]); m.box("black", EAST, e, b, 3.15, 3.26, 11.2, 18.7, RE, RE + 2.9); m.box("trim", EAST, e, b, 3.15, 3.7, 10.8, 19.1, RE + 2.9, RE + 3.3); m.box("wall", EAST, e, b, -1.6, 3.3, 21., 31., RE - 1, -9.9); m.box("trim", EAST, e, b, -1.7, 3.5, 21., 31., -9.9, -9.6); rail(m, "trim", EAST + e * 2.6 + b * 21, EAST + e * 2.6 + b * 31, -9.6)      # way into the escalator hall
-    cutting(m, [(849, 1532.5), (832, 1541.5), (812, 1552.5)], True); cutting(m, [(853.5, 1500), (846, 1487), (839, 1474.5)], True); cutting(m, [(1046.5, 1537.4), (1064, 1536.6), (1080, 1534.8), (1094, 1531.8), (1111, 1522)], False); m.finish("Special | W-Z tunnel", list(M.values())); k = Parts(M); bridge(k); k.finish("Special | Slasko-Dabrowski bridge", list(M.values())); print("WZ old bridge boxes", n, "tunnel faces", len(m.n), "bridge faces", len(k.n), flush=True)
+    cutting(m, [(849, 1532.5), (832, 1541.5), (812, 1552.5)], True); cutting(m, [(853.5, 1500), (846, 1487), (839, 1474.5)], True); cutting(m, [(1046.5, 1537.4), (1064, 1536.6), (1080, 1534.8), (1094, 1531.8), (1111, 1522)], False); m.finish("Special | W-Z tunnel", list(M.values())); k = Parts(M); bridge(k); quay(k); k.finish("Special | Slasko-Dabrowski bridge", list(M.values())); print("WZ old bridge boxes", n, "tunnel faces", len(m.n), "bridge faces", len(k.n), flush=True)
