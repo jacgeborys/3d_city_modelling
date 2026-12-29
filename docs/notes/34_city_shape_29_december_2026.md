@@ -10,7 +10,7 @@ User goal: get the shape of the whole city right, so renders can be combined wit
 
 **Steps** (py -3.8, then applied in memory by `city_aerials.py --real2`)
 1. `city_terrain_data.py` -> terrain_v2.npz; `city_bridges_data.py` -> bridges.json (266 bridges and viaducts); `city_shape.py` seats river, ponds, walls and builds the decks. Quay walls: `city_wz.quay()`.
-2. `city_tiers_data.py` -> tiers.json; `city_towers2.py`: Blekitny Wiezowiec by hand, 14 other towers from measured outlines with the facade type read from 2022 obliques.
+2. `city_tiers_data.py` -> tiers.json; `city_towers2.py`: Blekitny Wiezowiec by hand, 13 other towers from measured outlines with the facade type read from 2022 obliques.
 3. `city_aerials.py ... --shapecheck --nofix` -> shape_base.npz; `city_fix_data.py` -> fixes.json; `city_fix.py`: 707 courtyards and gaps opened (17 ha the generator had roofed over), 148 parts raised, 32 missing buildings added (e.g. Warszawa Zachodnia platform roof, 114 m tower at Burakowska side).
 4. `city_colours.old_offices()`: 60-odd low "glass offices" under copper or tile roofs became plaster (rule by roof colour, not checked one by one).
 
