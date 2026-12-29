@@ -1,6 +1,8 @@
 """Facade zones measured on the 2022 obliques (py -3.8): where the pattern of a wall changes, upwards and sideways, separately for every side of a building.
 
   py -3.8 -W ignore scripts/city_zones_data.py pick [n]           -> list of tall buildings that still have a generated facade and lie under the 4.6 cm photos
+  py -3.8 -W ignore scripts/city_zones_data.py merge OUT names.json... fid...  -> data/work/city/zones.json (names.json: what each zone is, by readers following OUT/FORM.md)
+  py -3.8 -W ignore scripts/city_zones_data.py compare OUT a.json b.json
   py -3.8 -W ignore scripts/city_zones_data.py measure OUT fid...  -> OUT/FID_WALL.jpg (straightened wall, zones outlined and numbered) and OUT/walls.json
 Walls come from walls_final.npz (city_aerials.py --dumpwalls), hand-made ones from buildings.npz. Per building and direction the height scale and sideways shift are found on the roof edges.
 Hidden parts (other buildings, trees; LiDAR heights at 0.5 m along the line of sight) are left out. Splits: a regression tree on colour, contrast and edge direction of 1 m cells.
@@ -129,11 +131,105 @@ def one(a):
             zone["own"] = round(float(own[Y0:Y1, X0:X1].mean()), 2)
             if zone["own"] > .1: zones.append(zone)
         show = pic.copy(); hid = own & ~vis; show[~own] = 235; show[hid] = (show[hid] * .35 + np.array([150, 60, 150]) * .4).astype(np.uint8); sc = min(1400 / nx, 1400 / nz, 2.2); show = cv2.resize(show, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA if sc < 1 else cv2.INTER_CUBIC)
+        np.savez_compressed(out / f"{fid}_{wi}.npz", pic=pic, vis=vis)
         for i, z in enumerate(zones, 1): p, q = (int(z["x0"] / RES * sc), int((h - z["z1"]) / RES * sc)), (int(z["x1"] / RES * sc) - 1, int((h - z["z0"]) / RES * sc) - 1); cv2.rectangle(show, p, q, (0, 0, 255), 2); cv2.putText(show, str(i), (p[0] + 6, p[1] + 30), 0, 1., (0, 0, 0), 5); cv2.putText(show, str(i), (p[0] + 6, p[1] + 30), 0, 1., (0, 255, 255), 2)
         m = 46; pad = np.full((show.shape[0] + 24, show.shape[1] + m, 3), 255, np.uint8); pad[:show.shape[0], m:] = show
         for zt in range(0, int(h) + 1, 10): y = int((h - zt) / RES * sc); cv2.putText(pad, str(zt), (2, min(max(y + 5, 12), show.shape[0])), 0, .5, (0, 0, 0), 1); cv2.line(pad, (m - 8, y), (m, y), (0, 0, 0), 1)
         cv2.imwrite(str(out / f"{fid}_{wi}.jpg"), pad, [1, 88]); res.append(dict(id=f"{fid}_{wi}", view=k, visible=round(float(vis.sum() / max(own.sum(), 1)), 2), scale=[round(sc_, 2), *dx], facing=round(f, 2), ground=round(g, 2), width=round(L, 1), height=round(h, 1), wall=w, zones=zones))
     return fid, res, f"walls {len(W)} big {len(big)} measured {sum(bool(q['zones']) for q in res)} zones {sum(len(q['zones']) for q in res)} s {time.time() - t0:.0f}"
+
+
+def spacing(prof, lo, hi):
+    """Repeat length of a profile (m) by its strongest comb of three harmonics, and how clear it is (0-1)."""
+    x = np.arange(len(prof)) * RES; L = len(prof) * RES; y = prof - cv2.GaussianBlur(prof.astype(np.float32).reshape(-1, 1), (0, 0), 1.2 * hi / RES).ravel(); y = y * np.hanning(len(y)); e = (y ** 2).sum() * len(y) / 2 + 1e-9
+    if L < 2.2 * lo: return None, 0.
+    p = np.exp(np.linspace(np.log(lo), np.log(min(hi, L / 2)), 260)); amp = lambda f: np.abs(np.exp(-2j * np.pi * np.outer(f, x)) @ y) ** 2 / e; c = amp(1 / p) + .6 * amp(2 / p) + .4 * amp(3 / p) - .5 * amp(.5 / p); i = int(c.argmax()); return float(p[i]), float(min(c[i], 1))
+
+
+def shares(G, ok, bay, storey):
+    """Width and height share of the dark openings in one folded cell."""
+    out = []
+    for ax, p in ((0, bay), (1, storey)):
+        if not p: out.append(None); continue
+        w = ok.sum(ax); m = np.where(w > 0, (G * ok).sum(ax) / np.maximum(w, 1), np.nan); k = ((np.arange(len(m)) * RES) % p / p * 24).astype(int); c = np.array([np.nanmedian(m[k == j]) if (k == j).any() else np.nan for j in range(24)]); c = np.where(np.isfinite(c), c, np.nanmean(c)); out.append(float((c < (c.max() + c.min()) / 2).mean()))
+    return out
+
+
+GLASS = (("dark teal", "petrol"), ("dark green", "petrol"), ("dark blue", "ink"), ("dark navy", "ink"), ("bronze", "umber"), ("brown", "umber"), ("gold", "umber"), ("green", "forest"), ("teal", "petrol"), ("turquoise", "jade"), ("light blue", "blue"), ("pale", "steel"), ("blue", "steel"), ("grey", "smoke"), ("gray", "smoke"), ("black", "coal"), ("dark", "coal"))      # words -> glass kinds of city_landmarks.py
+def tint(word): return next((k for w, k in GLASS if w in (word or "").lower()), "smoke")
+
+
+def merge(out, names, fids):
+    """zones.json: every wall of a building cut into rectangles with one pattern each. Hidden parts take the pattern above them; walls too small or hidden to measure take the levels of the measured side that faces most nearly the same way (marked inferred)."""
+    from collections import Counter, defaultdict
+    W = json.loads((out / "walls.json").read_text()); N = {}; [N.update(json.loads((out / f).read_text(encoding="utf8"))) for f in names]; res = {}
+    for fid in fids:
+        sides, params, st_all = [], {}, []
+        for q in W[str(fid)]:
+            m = N.get(q["id"])
+            if not q["zones"] or not m or not m.get("wall_visible", True) or m.get("sure") == "low": continue
+            z = np.load(out / f"{q['id']}.npz"); G = cv2.cvtColor(z["pic"], 6).astype(np.float32); vis = z["vis"]; h, w = q["height"], q["width"]; cells = []
+            for i, zn in enumerate(q["zones"], 1):
+                g = m["zones"].get(str(i), "hidden"); parts = [(zn["x0"], zn["x1"], zn["z0"], zn["z1"], g)]
+                for c in m.get("missed", []):
+                    if c.get("zone") != i or "at_m" not in c: continue
+                    a = float(c["at_m"])
+                    if c.get("cut") == "height" and zn["z0"] + 2 < a < zn["z1"] - 2: parts = [(zn["x0"], zn["x1"], zn["z0"], a, c.get("below", g)), (zn["x0"], zn["x1"], a, zn["z1"], c.get("above", g))]
+                    elif c.get("cut") == "side" and zn["x0"] + 2 < a * w < zn["x1"] - 2: parts = [(zn["x0"], a * w, zn["z0"], zn["z1"], c.get("left", g)), (a * w, zn["x1"], zn["z0"], zn["z1"], c.get("right", g))]
+                cells += [(*c[:4], c[4] if c[4] in m["groups"] else None) for c in parts]
+            area = Counter()
+            for x0, x1, z0, z1, g in cells:
+                if g: area[g] += (x1 - x0) * (z1 - z0)
+            if not area: continue
+            for g in area:
+                mk = np.zeros_like(vis); big = max((c for c in cells if c[4] == g), key=lambda c: (c[1] - c[0]) * (c[3] - c[2])); x0, x1, z0, z1 = big[:4]; sl = (slice(int((h - z1) / RES), int((h - z0) / RES)), slice(int(x0 / RES), int(x1 / RES))); g_, v_ = G[sl], vis[sl]; col = lambda ax: np.where(v_.sum(ax) > 0, (g_ * v_).sum(ax) / np.maximum(v_.sum(ax), 1), np.nan)
+                fill = lambda a: np.where(np.isfinite(a), a, np.nanmean(a)) if np.isfinite(a).any() else np.zeros_like(a); st, cs = spacing(fill(col(1)), 2.7, 5.) if g_.size else (None, 0.); bay, cb = spacing(fill(col(0)), 1.1, 7.5) if g_.size else (None, 0.); st = st if cs > .2 else None; bay = bay if cb > .2 else None; sh = shares(g_, v_, bay, st) if g_.size else [None, None]
+                params[q["id"], g] = {**{k: m["groups"][g].get(k) for k in ("pattern", "wall", "wall_rgb", "glass", "balconies")}, "storey": st, "bay": bay, "open_w": sh[0], "open_h": sh[1], "clear": [round(cs, 2), round(cb, 2)]}; st_all += [st] * int(area[g] > 60 and st is not None)
+                ad = " ".join(str(m["groups"][g].get(k, "")) for k in ("wall", "note")).lower()
+                if any(t in ad for t in ("billboard", "banner", "advert", "mesh cover")): params[q["id"], g]["pattern"] = None      # hoarding on the wall: takes the pattern of the building
+            sides.append(dict(q=q, cells=cells, main=area.most_common(1)[0][0], n=np.array(q["wall"]["n"])))
+        if not sides: print(fid, "no readable side"); continue
+        vote = {t: Counter() for t in ("glass", "main")}; mine = {k: v for k, v in params.items() if k[0].startswith(f"{fid}_")}      # one glass for the whole building, the word most of its surface got; light and reflections differ per side
+        for q in sides:
+            for x0, x1, z0, z1, g in q["cells"]:
+                if g and mine[q["q"]["id"], g]["pattern"]: v = mine[q["q"]["id"], g]; a = (x1 - x0) * (z1 - z0) * q["q"]["visible"]; vote["main"][q["q"]["id"], g] += a; vote["glass"][tint(v["glass"])] += a * (v["pattern"] not in ("blank", "louvre"))
+        if not vote["main"]: print(fid, "no readable side"); continue
+        lead = mine[vote["main"].most_common(1)[0][0]]
+        for k, v in mine.items(): params[k] = {**(v if v["pattern"] else lead), "glass": vote["glass"].most_common(1)[0][0] or "smoke"}
+        storey = float(np.median(st_all)) if st_all else 3.5; ps = [p for w in walls(fid) for p in [w]]; rects = []; got = {q["q"]["id"]: q for q in sides}; ids = {tuple(np.round(q["wall"]["a"] + q["wall"]["b"], 1)): q["id"] for q in W[str(fid)]}
+        for w in ps:
+            L = float(np.hypot(*np.subtract(w["b"], w["a"]))); me = got.get(ids.get(tuple(np.round(w["a"] + w["b"], 1)))); s = me or max(sides, key=lambda q: float(q["n"] @ np.array(w["n"]))); base = max(s["q"]["wall"]["z0"], s["q"]["ground"]); cells = s["cells"]
+            def group(x, z):
+                """Pattern at a point; x is dropped for walls that only borrow levels."""
+                hits = [c for c in cells if c[4] and c[2] <= z - base < c[3] and (not me or c[0] <= x < c[1])]
+                if not me and hits: hits = [max(hits, key=lambda c: c[1] - c[0])]
+                if hits: return hits[0][4]
+                up = sorted((c for c in cells if c[4] and c[2] >= z - base and (not me or c[0] <= x < c[1])), key=lambda c: c[2]); return up[0][4] if up and up[0][2] - (z - base) < 40 else s["main"]
+            xs = sorted({round(v, 1) for q in w["quads"] for v in q[:2]} | ({round(v, 1) for c in cells for v in c[:2] if 0 < v < L} if me else set())); zs = sorted({round(v, 1) for q in w["quads"] for v in q[2:]} | {round(base + v, 1) for c in cells for v in c[2:4] if w["z0"] < base + v < w["z1"]}); g = {}
+            for i, (a, b) in enumerate(zip(xs[:-1], xs[1:])):
+                for j, (c, d) in enumerate(zip(zs[:-1], zs[1:])):
+                    x, z = (a + b) / 2, (c + d) / 2
+                    if any(min(q[:2]) - .06 <= x <= max(q[:2]) + .06 and q[2] <= z <= q[3] for q in w["quads"]): g[i, j] = group(x, z)
+            while g:                                                         # largest rectangles of one pattern
+                (i, j), k = min(g.items()); i1, j1 = i, j
+                while g.get((i, j1 + 1)) == k: j1 += 1
+                while all(g.get((i1 + 1, t)) == k for t in range(j, j1 + 1)): i1 += 1
+                for a in range(i, i1 + 1):
+                    for b in range(j, j1 + 1): del g[a, b]
+                u = lambda x: (np.array(w["a"]) + (np.array(w["b"]) - np.array(w["a"])) * x / L).round(2).tolist(); rects.append(dict(a=u(xs[i]), b=u(xs[i1 + 1]), z0=zs[j], z1=zs[j1 + 1], inferred=me is None, **{**params[s["q"]["id"], k], "storey": params[s["q"]["id"], k]["storey"] or storey}))
+        res[str(fid)] = rects; c = Counter(r["pattern"] for r in rects); print(fid, "sides read", len(sides), "pieces", len(rects), dict(c), "storey", round(storey, 2), flush=True)
+    (D / "zones.json").write_text(json.dumps(res)); print("zones.json", len(res), "buildings", sum(map(len, res.values())), "pieces")
+
+
+def compare(out, a, b):
+    """How far two readers of the same pictures agree."""
+    A, B_ = (json.loads((out / f).read_text(encoding="utf8")) for f in (a, b)); W = {q["id"]: q for r in json.loads((out / "walls.json").read_text()).values() for q in r}; tot = same = pat = 0.; rgb = []
+    for k in A:
+        if k not in B_: print("missing", k); continue
+        for i, z in enumerate(W[k]["zones"], 1):
+            s = (z["x1"] - z["x0"]) * (z["z1"] - z["z0"]) * z["own"]; x, y = (q[k]["groups"].get(q[k]["zones"].get(str(i))) for q in (A, B_)); tot += s; same += s * ((x is None) == (y is None)); pat += s * ((x or {}).get("pattern") == (y or {}).get("pattern"))
+            if x and y: rgb.append(np.abs(np.subtract(x["wall_rgb"], y["wall_rgb"])).mean())
+    print(f"agree on wall or not {same / tot:.0%}, on the pattern {pat / tot:.0%} of the area; wall colour differs by {np.median(rgb):.0f} of 255 (median)")
 
 
 def setup(a, q): AREA.update(a); QUADS.update(q)
@@ -150,7 +246,13 @@ def pick(n):
 
 if __name__ == "__main__":
     if sys.argv[1] == "pick": pick(int((sys.argv + ["40"])[2])); sys.exit(0)
-    out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True); fids = [int(f.split(":")[0]) for f in sys.argv[3:]]; AREA.update({int(f.split(":")[0]): f.split(":")[1] for f in sys.argv[3:] if ":" in f}); t0 = time.time(); allr = {}; b = load("buildings.npz", "wv", "wb", "fid"); w = load("walls_final.npz", "co", "b"); quads = {}
+    out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1] == "compare": compare(out, *sys.argv[3:5]); sys.exit(0)
+    if sys.argv[1] == "merge":
+        names = [a for a in sys.argv[3:] if a.endswith(".json")]; fids = [int(a) for a in sys.argv[3:] if not a.endswith(".json")]; b = load("buildings.npz", "fid"); w = load("walls_final.npz", "co", "b")
+        for f in fids: QUADS[f] = w["co"][w["b"] == int(np.flatnonzero(b["fid"] == f)[0])]
+        merge(out, names, fids); sys.exit(0)
+    fids = [int(f.split(":")[0]) for f in sys.argv[3:]]; AREA.update({int(f.split(":")[0]): f.split(":")[1] for f in sys.argv[3:] if ":" in f}); t0 = time.time(); allr = {}; b = load("buildings.npz", "wv", "wb", "fid"); w = load("walls_final.npz", "co", "b"); quads = {}
     for f in fids: i = int(np.flatnonzero(b["fid"] == f)[0]); q = w["co"][w["b"] == i]; h = by_hand(f); quads[f] = h if h is not None else q if len(q) > 3 else b["wv"].reshape(-1, 4, 3)[b["wb"] == i]
     del b, w; print("walls read", round(time.time() - t0), "s", flush=True)
     with Pool(min(6, len(fids)), initializer=setup, initargs=(dict(AREA), quads)) as e:

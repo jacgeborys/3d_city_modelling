@@ -1,7 +1,8 @@
 """Walls with several facade patterns (Blender, in memory; part of city_aerials.py --real2). Zones: data/work/city/zones.json from city_zones_data.py.
 
 dump()    walls as they stand in the finished scene -> walls_final.npz (co, uv, b = row in buildings.npz, attributes)
-apply()   cuts every listed wall into its zones (own openings, wall and glass colour) in a new object with the same facade material; the plain wall sinks out of sight
+apply()   takes the generated walls, bars and ledges of the listed buildings away and builds every zone with the tower kit of city_landmarks.py (real piers, sills, slabs)
+Levels, sides, spacing: measured. Materials: named from the photo by readers. Inferred: depth of the relief, rooms, everything on sides marked inferred
 """
 import json
 import bpy
@@ -20,3 +21,36 @@ def read():
 
 def dump():
     w = read(); ok = (w["b"] >= 0) & (w["co"][:, 2:, 2].max(1) > -44); np.savez(D / "walls_final.npz", **{k: v[ok] for k, v in w.items()}); print("ZONES dumped walls", int(ok.sum()), "of", len(ok), flush=True)
+
+
+
+
+def colour(L, rgb, metal):
+    """Finish for a wall colour given in sRGB, in steps of 12 so buildings share materials."""
+    c = tuple(int(round(max(20, min(235, v)) / 12) * 12) for v in rgb); k = "z%d_%d_%d%s" % (*c, "m" if metal else ""); L["FIN"].setdefault(k, (tuple(round((v / 255) ** 2.2 * .92, 4) for v in c), .45 if metal else .8, .35 if metal else 0)); return k
+
+
+def apply():
+    import city_special as T, city_towers2 as B, city_towers3
+    L = B.L; Z = json.loads((D / "zones.json").read_text()); b = np.load(D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [int(k) for k in Z])); e = b["ex"]; fac = np.isclose(e[:, 4:5], np.outer((.16, .24, .30, .38), (1, .84)).ravel()[None], atol=2e-3).any(1); n = []
+    L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]})
+    w = read(); me = bpy.data.objects["City | walls"].data; v = w["co"].copy(); hit = np.isin(w["b"], ids); v[hit, :, 2] = -300; me.vertices.foreach_set("co", v.ravel()); me.update()
+    for name, c, o in (("City | trim", b["tv"].mean(1), np.isin(b["tb"], ids)), ("City | detail boxes", e[:, :3] + e[:, 5:6] * [0, 0, .5], np.isin(b["eb"], ids) & fac)): n.append(T.sink(B.same(c[o]), (name,), -40.) if o.any() else 0)
+    for fid, R in Z.items():
+        s = L["Tower"](f"Zones {fid}", int(fid) % 9973); s.lite = True; top = max(r["z1"] for r in R)
+        for r in R:
+            q = L["Wall"]([r["a"], r["b"]]); z0, z1, h = r["z0"], r["z1"], r["z1"] - r["z0"]
+            if q.w < .25 or h < .4: continue
+            t = r["pattern"]; k = colour(L, r["wall_rgb"] or (150, 150, 145), "metal" in (r["wall"] or "") or t in ("curtain", "louvre")); g = r["glass"]; st = min(max(r["storey"], 2.7), 5.); bay = r["bay"] or {"curtain": 1.5, "bands": 1.5, "ribs": 1.8, "grid": 3., "punched": 3.2, "balconies": 3.6}.get(t, 3.); bay = bay / 2 if t in ("curtain", "bands") and bay > 3.2 else bay
+            pier = bay * (1 - min(max(r["open_w"] or .6, .35), .85)); band = st * (1 - min(max(r["open_h"] or .55, .4), .8))
+            if t == "blank" or h < 2.2 or q.w < .8 and t != "curtain": s.blank(k, q, z0, z1, 3.6, .2)
+            elif t == "louvre": s.louvres(q, z0, z1, k)
+            else:
+                o = dict(curtain=dict(mull=(k, .09, .14), ledge=(k, .42, .16), sill=0), bands=dict(mull=(k, .06, .14), ledge=(k, max(band, .9), .28), sill=0), ribs=dict(mull=(k, min(max(pier, .3), 1.3), .45), ledge=(k, .4, .2), sill=0), grid=dict(mull=(k, min(max(pier, .4), 1.6), .32), ledge=(k, min(max(band, .6), 1.8), .30), sill=0),
+                         punched=dict(mull=(k, bay * .5, .22), ledge=(k, st * .48, .24), sill=0), balconies=dict(mull=(k, min(max(pier, .35), 1.2), .3), ledge=(k, .34, 1.25), sill=0))[t]
+                s.curtain(q, z0, z1, st, bay, g, blind=.25, lit=.3, vary=.05 if t == "curtain" else .1, **o)
+                if t == "balconies" or r.get("balconies") and t != "curtain":
+                    m = max(1, round(h / st)); f = np.linspace(z0, z1, m + 1)[:-1]; [s.rail(k, q, np.array([.0]), np.array([q.w]), a + .15, a + 1.1, 1.18, 1.28) for a in f]
+            if abs(z1 - top) < 1.2 or t != "curtain" and h > 8: s.rail(k, q, np.array([0.]), np.array([q.w]), z1 - .15, z1 + (.9 if abs(z1 - top) < 1.2 else .15), -.35, .34)
+        s.finish()
+    print("ZONES buildings", len(Z), "walls taken away", int(hit.sum()), "bars", n, flush=True)
