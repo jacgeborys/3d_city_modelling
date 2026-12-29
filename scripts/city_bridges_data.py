@@ -40,9 +40,20 @@ def one(d):
     return dict(c=np.round(np.c_[x, y, p, g], 2).tolist(), w=d["w"], name=d["name"], river=d["river"], tops=np.round(np.c_[x, y, top][k], 1).tolist(), ok=float(ok.mean()))
 
 
+def level(R):
+    """Plac Na Rozdrozu: the raster counts this deck as ground, so its level runs straight between the banks (80th percentile of the ground 2-30 m beyond each end)."""
+    for r in R:
+        c = np.array(r["c"]); m = c[len(c) // 2]
+        if np.hypot(m[0] - 1885, m[1] + 1484) > 25: continue
+        z = []
+        for a, b in ((c[0], c[1]), (c[-1], c[-2])): t = (a[:2] - b[:2]) / np.hypot(*(a[:2] - b[:2])); s = np.arange(2, 30, 3.); z.append(np.percentile(nmt(a[0] + t[0] * s, a[1] + t[1] * s), 80))
+        c[:, 2] = np.linspace(*z, len(c)); r["c"] = np.round(c, 2).tolist(); r["name"] = "Plac Na Rozdrozu"; print("ROZDROZE deck", np.round(z, 1), "over ground", round(float(np.median(c[:, 2] - c[:, 3])), 1), flush=True)
+    return R
+
+
 if __name__ == "__main__":
     t0 = time.time(); decks = json.loads((D / "water.json").read_text())["decks"]
-    with ThreadPoolExecutor(8) as e: R = list(e.map(one, decks))
+    with ThreadPoolExecutor(8) as e: R = level(list(e.map(one, decks)))
     h = np.array([np.median(np.array(r["c"])[:, 2] - np.array(r["c"])[:, 3]) for r in R]); print("BRIDGES", len(R), "measured share", round(float(np.mean([r["ok"] for r in R])), 3), "height over ground pct 5/50/95", np.percentile(h, [5, 50, 95]).round(1), "| lower than 1.5 m:", int((h < 1.5).sum()), "| s", round(time.time() - t0))
     for r in sorted(R, key=lambda r: -len(r["c"]))[:14]: q = np.array(r["c"]); print(" ", r["name"][:30], q[0, :2].round().tolist(), "length", (len(q) - 1) * 6, "w", r["w"], "z", q[::max(1, len(q) // 6), 2].round(1).tolist(), "over ground", round(float(np.median(q[:, 2] - q[:, 3])), 1), "tops", len(r["tops"]), max([t[2] for t in r["tops"]], default=""))
     (D / "bridges.json").write_text(json.dumps(R))

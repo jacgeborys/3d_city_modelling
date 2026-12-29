@@ -113,7 +113,9 @@ def bridges():
     old = bpy.data.objects.get("City | bridges")
     if old: bpy.data.objects.remove(old)
     b = Bits(M); n = 0; done = {}
+    import city_rozdroze; city_rozdroze.build()
     for d in decks():
+        if d["name"] == city_rozdroze.NAME: continue                              # a square, not a road deck
         c, t, w, name = d["c"].copy(), d["t"], max(d["w"], 5.), d["name"]; p = c[:, :3].copy(); p[:, 2] += .05; L = (len(c) - 1) * 6; clear = c[:, 2] - c[:, 3]; h = w / 2; side = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; up = np.array([0, 0, 1.]); rail = "rednicow" in name or ("Gda" in name and w < 14); arch = "Poniatow" in name; stay = "tokrzyski" in name or "iekierkow" in name
         big = d["river"]; deep = 3.2 if big and not (arch or rail or stay) else 1.9 if clear.max() > 4 else .9; b.tube("bed" if rail else "road", p, t, -h, h, -.5, 0.); n += 1
         for s in (-1, 1): b.tube("conc", p, t, s * h - .22 * (s > 0), s * h + .22 * (s < 0), -.75, .28); b.tube("rail", p, t, s * (h - .16) - .03, s * (h - .16) + .03, .28, 1.12, False)

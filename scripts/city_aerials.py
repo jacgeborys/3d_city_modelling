@@ -14,6 +14,7 @@ C, sc, opt = F.C, F.sc, F.opt
 SHOTS = {  # position, aim, lens
     "north": ((300, 3600, 330), (250, 300, 50), 40), "east": ((3400, -300, 300), (400, 0, 40), 38), "south": ((500, -3300, 330), (150, 0, 50), 38), "west": ((-3400, 200, 330), (0, 0, 50), 38),      # skyline from four sides, for checking shapes
     "blue": ((560, 980, 105), (255, 1240, 38), 28), "scarp": ((1800, 1150, 105), (1080, 1230, -18), 28), "quay": ((1790, 1330, 45), (1330, 1690, -28), 26), "powisle": ((2650, -1250, 190), (1500, -1150, -10), 30),
+    "rozdroze": ((2120, -1690, 120), (1850, -1440, 0), 28), "trasa": ((1540, -1520, 75), (1900, -1455, -4), 28),
     "centralny": ((820, -190, 75), (690, -30, 2), 26), "bankowy": ((330, 985, 62), (190, 1105, 2), 26), "ilmet": ((-105, 30, 62), (-18, -88, 26), 28), "gus": ((560, -2010, 105), (690, -1790, 10), 30), "northgate": ((-150, 2235, 72), (-56, 2408, 28), 28), "tradetower": ((-1235, 75, 105), (-1066, 228, 84), 26), "tradetower2": ((-890, 95, 120), (-1062, 236, 100), 26), "central": ((590, 150, 58), (636, 280, 40), 26), "arkady": ((1335, 1712, 34), (1165, 1738, -18), 30), "krasinski": ((365, 1425, 85), (262, 1535, 16), 28), "onz": ((95, -95, 120), (-8, 0, 0), 24),
     "palace": ((1080, -760, 330), (540, -90, 40), 30), "defilad": ((1030, -430, 260), (610, -90, 55), 25), "rondo": ((190, -230, 210), (10, 0, 0), 28), "saski": ((1000, 330, 250), (720, 900, 0), 30),
     "centre": ((2100, -1500, 620), (450, 0, 0), 32), "oldtown": ((2150, 2500, 280), (900, 1450, -60), 35), "river": ((4350, 1250, 470), (1000, 170, -40), 34), "trinity": ((985, 545, 95), (893, 642, 20), 40), "msn": ((655, -95, 60), (740, 25, 6), 32), "skysawa": ((330, 330, 190), (135, 97, 78), 32), "muranow": ((520, 1250, 240), (100, 1750, 0), 30), "stadium": ((2960, 420, 135), (3215, 800, -8), 32), "castle": ((880, 1520, 85), (1010, 1735, 2), 28), "bridge": ((1470, 2010, 60), (1330, 1680, -22), 30), "tunnel": ((1135, 1575, 12), (1030, 1545, -14), 28), "tunnelwest": ((765, 1490, 14), (870, 1522, -11), 28), "overview": ((1800, 2350, 215), (800, 1350, 54), 42), "tower": ((982, 1606, 34), (1058, 1672, 9), 28), "anna": ((1004, 1440, 50), (1046, 1530, 0), 24), "mermaid": ((950, 1842, 34), (888, 1908, -3), 24), "market": ((1010, 1960, 95), (915, 1800, -4), 28), "down": ((620, -420, 700), (620, -400, 0), 32)}
@@ -38,6 +39,7 @@ if REAL2:
     assert one[0], "--real2 needs --shots: details follow the camera"
     city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build(); eye = [p for p, _ in ROUTE] if FILM else SHOTS[one[0]][0]; plain = set(bpy.data.objects)
     if len(one) == 1: city_trees.build(eye); fleets = city_cars.still(eye, film=bool(FILM))
+if "--dumpwalls" in C.argv: import city_zones; city_zones.dump()
 if "--shapecheck" in C.argv: import city_shape_check; city_shape_check.cast(); sys.exit(0)
 w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12))
 if REAL2: city_scans.sky(w, DAY[6], DAY[2])
