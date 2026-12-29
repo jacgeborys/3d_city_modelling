@@ -11,9 +11,9 @@ import city_build as C
 import city_special as T
 import city_towers2 as B
 L, Wall, Tower, edges = B.L, B.Wall, B.Tower, B.edges
-L["GLASS"].update(ochre=(.24, .30, .33), petrol=(.13, .27, .28)); L["FIN"].update(brick=((.300, .105, .060), .85, 0), brickband=((.62, .58, .52), .8, 0), chalk=((.66, .64, .59), .75, 0), rib=((.60, .58, .53), .75, 0), umberstrip=((.115, .050, .035), .8, 0), kubred=((.42, .085, .040), .85, 0), kubstone=((.60, .57, .51), .8, 0), turf=((.074, .098, .034), .95, 0), hedge=((.030, .056, .018), .95, 0),
+L["GLASS"].update(ochre=(.24, .30, .33), petrol=(.13, .27, .28)); L["FIN"].update(paleframe=((.40, .40, .385), .75, 0), salmon=((.50, .315, .185), .85, 0), brickred=((.36, .145, .095), .85, 0), bluemetal=((.150, .205, .255), .5, .3), brick=((.300, .105, .060), .85, 0), brickband=((.62, .58, .52), .8, 0), chalk=((.66, .64, .59), .75, 0), rib=((.60, .58, .53), .75, 0), umberstrip=((.115, .050, .035), .8, 0), kubred=((.42, .085, .040), .85, 0), kubstone=((.60, .57, .51), .8, 0), turf=((.074, .098, .034), .95, 0), hedge=((.030, .056, .018), .95, 0),
     patina=((.155, .215, .172), .8, 0), bluebar=((.40, .47, .52), .45, .3), roofpink=((.42, .34, .30), .9, 0), seam=((.10, .15, .118), .8, 0), felt=((.105, .112, .125), .9, 0), path=((.40, .36, .29), .95, 0), slabs=((.36, .345, .32), .85, 0), bloom=((.33, .035, .05), .9, 0), bloom2=((.14, .06, .30), .9, 0), tealroof=((.045, .26, .23), .8, 0), sagebar=((.27, .33, .32), .5, .15), oldplaster=((.66, .59, .43), .85, 0), palestone=((.64, .61, .53), .8, 0), dark=((.020, .021, .024), .7, 0), granit=((.365, .305, .265), .6, 0), statue=((.045, .060, .050), .45, .5), basalt=((.10, .10, .105), .7, 0))
-IDS = {"slab": [34641], "ilmet": [50470, 161764], "gus": [17905, 28649, 58052, 93192], "focus": [28078], "wtt": [68509, 95400], "north": [15536, 15624], "central": [97334], "palaces": [99381, 16753, 51946]}
+IDS = {"slab": [34641], "ilmet": [50470, 161764], "gus": [17905, 28649, 58052, 93192], "focus": [28078], "wtt": [68509, 95400], "north": [15536, 15624], "central": [97334], "pzo": [2094], "poniatowski tower": [154830], "palaces": [99381, 16753, 51946]}
 
 
 def clear():
@@ -141,6 +141,19 @@ def ilmet():
         s.cap("gravel", P, top)
     c = np.array([-46.8, -105.5]); a = np.radians(np.arange(6) * 60 + 20); H = np.c_[c[0] + 7. * np.cos(a), c[1] + 7. * np.sin(a)]      # glass lantern
     for i in range(6): p, q = H[i], H[(i + 1) % 6]; s.add(white, (*p, zt), (*q, zt), (*q, zt + 1.4), (*p, zt + 1.4)); s.add("g:aqua", (*p, zt + 1.4), (*q, zt + 1.4), (*c, zt + 3.6), (*c, zt + 3.6)); s.beam("white", (*p, zt + 1.4), (*c, zt + 3.65), .22); [s.beam("white", (*(p + (c - p) * k), zt + 1.42 + 2.2 * k), (*(q + (c - q) * k), zt + 1.42 + 2.2 * k), .12) for k in (0, .25, .5, .75)]; [s.beam("white", (*(p + (q - p) * k), zt + 1.42), (*c, zt + 3.62), .1) for k in (.25, .5, .75)]
+    return s
+
+
+def pzo():
+    """Seven-storey block beside the Slasko-Dabrowski bridge: salmon plaster, blue metal hips from the 2024 city model, flat dark middle (2022 obliques). Inferred: window sizes, plant."""
+    s = Tower("Slasko-Dabrowski corner block", 91); s.lite = True; g, top = -28.6, -3.9; P = [(1351.2, 1643.7), (1360.2, 1632.4), (1380.5, 1645.2), (1385.9, 1637.7), (1369.3, 1620.4), (1378.2, 1608.0), (1406.8, 1637.3), (1385.5, 1665.8)]
+    rows = [(2., 1.2, 1.9, 0)] + [(5.6 + 3.35 * i, 1.15, 1.75, 0) for i in range(5)]
+    for w in edges(P): windows(s, w, g, top, rows, 3.3, "salmon"); s.rail("brickred", w, w.S[:-1], w.S[1:], g + 4.4, g + 4.9, 0, .16); [s.post("brickred", w, x, g, top - .8, 1.3, 0, .12) for x in (.7, w.w - .7) if w.w > 8]
+    s.cap("felt", P, top + .02); b = np.load(C.D / "buildings.npz"); st = np.r_[0, np.cumsum(b["rn"])[:-1]]
+    for k in np.flatnonzero(b["rb"] == np.flatnonzero(b["fid"] == 2094)[0]):
+        q = b["rv"][st[k]:st[k] + b["rn"][k]].astype(float)
+        if len(q) < 5: s.cap("bluemetal", q, q[:, 2])
+    for x, y, lx, ly, h in ((1378, 1652.5, 7, 3.5, 2.6), (1389, 1645, 6, 4, 3.2), (1366, 1644.5, 5, 3, 1.6), (1386, 1628, 6, 3.5, 1.8)): s.box("graph", x, y, -2., -.2 + h, lx, ly, .63 if y > 1640 else .82)
     return s
 
 
@@ -423,8 +436,8 @@ def square():
     s.drum("statue", *c, .3, z + 8.85, z + 9.15, 10, r1=.36); s.drum("statue", *c, .36, z + 9.15, z + 9.5, 10, r1=.15); s.beam("statue", (*(c + (.6, .3)), z + 8.2), (*(c + (1.3, .1)), z + 7.5), .3); return s
 
 
-_m = (C.ROOT / "scripts/city_landmarks_b.py").read_text(encoding="utf8"); exec("def mennica" + _m.split("def mennica")[1].split("\ndef ")[0], L)      # corrected facade: replaces the tower stored in the .blend
-BUILD = (L["mennica"], slab, ilmet, gus, focus, north_gate, wtt, central, arkady, ratusz, square)
+_m = (C.ROOT / "scripts/city_landmarks_b.py").read_text(encoding="utf8"); exec("def generation" + _m.split("def generation")[1].split("\ndef ")[0], L)      # corrected facade: replaces the tower stored in the .blend
+BUILD = (L["generation"], pzo, slab, ilmet, gus, focus, north_gate, wtt, central, arkady, ratusz, square)
 
 
 def build():

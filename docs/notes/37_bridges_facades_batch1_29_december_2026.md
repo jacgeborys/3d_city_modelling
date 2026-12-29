@@ -19,4 +19,5 @@ Inferred: lane count from the width, piers, footway width. Plac Na Rozdrozu stay
 - "green" glass maps to petrol: readers call dark glass green-grey.
 
 ## Mennica Legacy Tower
+Correction (note 38): this section is about Generation Park Y, which was called Mennica by mistake.
 Floor-high dark glass, thin line per floor, slim pier every six panes (2022 obliques). The old version with a thick pale frame was stored in the .blend; `city_towers3.py` removes it and builds the new one.

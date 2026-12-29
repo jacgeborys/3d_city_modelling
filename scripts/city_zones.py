@@ -11,6 +11,11 @@ import city_build as C
 D = C.D; VEC, COL = ("p1", "p2", "p3", "p4", "p5"), ("wall", "glass", "post")
 
 
+def mbank(Z):
+    """Mennica Legacy Tower (107306): one skin all over, dark green glass with a slim vertical fin every 1.4 m on every storey. The reader took reflections for pale bands."""
+    if "107306" in Z: Z["107306"] = [{**r, "pattern": "curtain", "wall": "dark grey-green metal", "wall_rgb": [112, 118, 116], "glass": "coal", "storey": 3.99, "bay": 1.4, "open_w": None, "open_h": None, "balconies": False} for r in Z["107306"]]
+
+
 def read():
     me = bpy.data.objects["City | walls"].data; n = len(me.polygons); co = np.empty(n * 12, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(n, 4, 3); uv = np.empty(n * 8, np.float32); me.uv_layers["bays"].data.foreach_get("uv", uv); out = dict(co=co, uv=uv.reshape(n, 4, 2))
     for k in VEC + COL:
@@ -48,7 +53,7 @@ def courts(Z, b):
 
 def apply():
     import city_special as T, city_towers2 as B, city_towers3
-    L = B.L; Z = json.loads((D / "zones.json").read_text()); b = np.load(D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [int(k) for k in Z])); e = b["ex"]; fac = np.isclose(e[:, 4:5], np.outer((.16, .24, .30, .38), (1, .84)).ravel()[None], atol=2e-3).any(1); n = []
+    L = B.L; Z = json.loads((D / "zones.json").read_text()); mbank(Z); b = np.load(D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [int(k) for k in Z])); e = b["ex"]; fac = np.isclose(e[:, 4:5], np.outer((.16, .24, .30, .38), (1, .84)).ravel()[None], atol=2e-3).any(1); n = []
     L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]})
     w = read(); me = bpy.data.objects["City | walls"].data; v = w["co"].copy(); hit = np.isin(w["b"], ids); v[hit, :, 2] = -300; me.vertices.foreach_set("co", v.ravel()); me.update()
     for name, c, o in (("City | trim", b["tv"].mean(1), np.isin(b["tb"], ids)), ("City | detail boxes", e[:, :3] + e[:, 5:6] * [0, 0, .5], np.isin(b["eb"], ids) & fac)): n.append(T.sink(B.same(c[o]), (name,), -40.) if o.any() else 0)

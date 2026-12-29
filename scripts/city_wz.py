@@ -18,8 +18,21 @@ _P = {}
 
 
 def patch():
-    if not _P: _P.update({k: v for k, v in np.load(C.D / "wz.npz").items()})
+    if not _P: _P.update({k: v for k, v in np.load(C.D / "wz.npz").items()}); steps(_P)
     return _P
+
+
+WALL = np.array([(-119, -29.), (-118.9, -22.6), (-112, -22.), (-98, -21.3), (-90, -20.3), (-70, -13.6), (-62, -13.1)])      # u, v of the retaining wall beside the south ramp (LiDAR 2025)
+
+
+def plateau(u): return np.interp(u, [-119, -98, -78], [-22.5, -22., -21.45])
+
+
+def steps(p):
+    """The LiDAR ground is smoothed across the retaining walls at the old-town end: put the drop back where the wall stands."""
+    z = p["z"]; j, i = np.mgrid[:z.shape[0], :z.shape[1]]; q = np.stack([i + float(p["x0"]) - A[0], j + float(p["y0"]) - A[1]], -1); u, v = q @ T, q @ N_; line = np.interp(u, *WALL[1:].T)
+    z = np.where((u > -119) & (u < -62) & (v < line) & (v > -27.5), np.minimum(z, -28.6), z); z = np.where((u > -119) & (u < -66) & (v >= line) & (v < -12.5), np.maximum(z, plateau(u)), z)
+    z = np.where((u > -76) & (u < -63) & (abs(v) < 13), np.maximum(z, -21.3), z); z = np.where((u >= -63) & (u < -56) & (abs(v) < 13), np.minimum(z, -28.4), z); p["z"] = z.astype(p["z"].dtype)
 
 
 def bilinear(x, y):
@@ -128,9 +141,19 @@ def bridge(m):
         for s in (-1, 1):
             for h, k in ((1.1, .09), (.62, .04), (.2, .05)): m.beam("rail", P(u0, s * w, zt(u0) + h), P(u1, s * w, zt(u1) + h), k, k)
             for u in np.arange(u0 + 1, u1, 2.): box("rail", u - .04, u + .04, s * w - .04, s * w + .04, zt(u), zt(u) + 1.1)
-    for u0, u1 in ((-262, -192), (-76, -26)):                                     # Pancera viaduct, and the opening over the boulevards
-        slab(u0, u1, zt(u0) + .06, zt(u1) + .06, 11.6 if u0 < -200 else W); [box("steel", u0, u1, v - .3, v + .3, zt(u0) - 1.6, zt(u0) - .4) for v in (-9, -5.4, -1.8, 1.8, 5.4, 9)]; handrail(u0, u1, 11.6 if u0 < -200 else W)
-        for u in (u0 + .8, u1 - .8): box("pier", u - 1.1, u + 1.1, -11.2, 11.2, -36, zt(u) - 1.6 if u0 < u < u1 else zt(u))
+    def surface(u0, u1, w):                                                       # tram tracks in the middle, one lane each way, wide footways
+        for a, b in zip(np.arange(u0, u1, 20.), np.r_[np.arange(u0 + 20., u1, 20.), u1]):
+            z = lambda u, h: zt(u) + h; strip = lambda key, v0, v1, h: m.face(key, [P(a, v0, z(a, h)), P(b, v0, z(b, h)), P(b, v1, z(b, h)), P(a, v1, z(a, h))]); strip("asph", -7.6, 7.6, .12)
+            for s in (-1, 1): e = sorted((s * 7.6, s * (w - .1))); strip("walk", *e, .26); m.face("walk", [P(a, s * 7.6, z(a, .1)), P(b, s * 7.6, z(b, .1)), P(b, s * 7.6, z(b, .26)), P(a, s * 7.6, z(a, .26))]); strip("line", s * 3.35 - .07, s * 3.35 + .07, .135); strip("line", s * 7.35 - .07, s * 7.35 + .07, .135); [strip("track", s * 1.6 + g - .05, s * 1.6 + g + .05, .15) for g in (-.72, .72)]
+    surface(-262, -192, 11.6); surface(-66, -26, 12.9); surface(-26, END, W)
+    for s in (-1, 1):                                                             # embankment between the viaduct and the river street: low walls with parapet up to the mouths of the ramps
+        for a in np.arange(-192, -98, 7.): b = min(a + 7., -98); box("wall", a, b, s * 12.6 - .3, s * 12.6 + .3, zt(a) - 3.5, zt(a) + .3); box("trim", a, b, s * 12.6 - .4, s * 12.6 + .4, zt(a) + .3, zt(a) + .5); m.beam("rail", P(a, s * 12.6, zt(a) + 1.3), P(b, s * 12.6, zt(b) + 1.3), .08, .08); [box("rail", u - .04, u + .04, s * 12.6 - .04, s * 12.6 + .04, zt(a) + .5, zt(a) + 1.3) for u in np.arange(a, b, 1.75)]
+    for (a, v), (b, w_) in zip(WALL, WALL[1:]):
+        h = lambda u: float(plateau(u)); m.beam("wall", P(a, v, h(a) + .7), P(b, w_, h(b) + .7), .9, 9.); m.beam("trim", P(a, v, h(a) + .9), P(b, w_, h(b) + .9), 1.1, .25); m.beam("rail", P(a, v, h(a) + 1.6), P(b, w_, h(b) + 1.6), .08, .08)
+    m.beam("wall", P(-70, 13.2, -20.9), P(-62, 13.2, -20.9), .8, 9.)
+    for u0, u1 in ((-262, -192), (-66, -26)):                                     # Pancera viaduct, and the opening over the boulevards
+        slab(u0, u1, zt(u0) + .06, zt(u1) + .06, 11.6 if u0 < -200 else 12.9); [box("steel", u0, u1, v - .3, v + .3, zt(u0) - 1.6, zt(u0) - .4) for v in (-9, -5.4, -1.8, 1.8, 5.4, 9)]; handrail(u0, u1, 11.6 if u0 < -200 else 12.9)
+        for u in (u0 + .8, u1 - .8): box("pier", u - 1.1, u + 1.1, *((-11.2, 11.2) if u0 < -200 else (-12.8, 12.8)), -36, zt(u) - 1.6 if u0 < u < u1 else zt(u))
     for u in (-238, -215): [box("pier", u - .6, u + .6, v - .6, v + .6, -34, zt(u) - 1.6) for v in (-8, -2.7, 2.7, 8)]
     U = np.r_[-26., PIERS, END]
     for u0, u1 in zip(U, U[1:]):
@@ -174,7 +197,7 @@ def remove_old():
 
 def build():
     S = C.simple; deck = bpy.data.materials.get("Fly | bridge deck") or S("WZ | deck", (.2, .2, .19), .8); M = {"wall": stone("WZ | stone wall", (.36, .335, .29)), "trim": stone("WZ | dressed stone", (.46, .43, .375), 5.), "pier": stone("WZ | pier", (.33, .31, .275), .7), "rock": stone("WZ | rubble", (.33, .32, .29), 9.), "steel": S("WZ | girder", (.27, .30, .30), .55, .2), "fascia": S("WZ | fascia", (.44, .44, .42), .7), "rail": S("WZ | railing", (.16, .18, .18), .5, .3), "mast": S("WZ | mast", (.38, .39, .39), .45, .4), "deck": deck, "road": S("WZ | tunnel road", (.075, .074, .072), .85),
-        "dim": S("WZ | lining near", (.10, .095, .085), .8), "dark": S("WZ | lining", (.022, .021, .019), .9), "black": S("WZ | lining deep", (.004, .004, .004), 1.), "lamp": S("WZ | tunnel lamp", (.8, .7, .5), .5, 0., (1., .80, .52), 3., 1.6)}
+        "asph": S("WZ | asphalt", (.112, .111, .108), .9), "walk": S("WZ | footway", (.31, .30, .275), .85), "line": S("WZ | line", (.62, .62, .59), .7), "track": S("WZ | track", (.17, .16, .155), .4, .7), "dim": S("WZ | lining near", (.10, .095, .085), .8), "dark": S("WZ | lining", (.022, .021, .019), .9), "black": S("WZ | lining deep", (.004, .004, .004), 1.), "lamp": S("WZ | tunnel lamp", (.8, .7, .5), .5, 0., (1., .80, .52), 3., 1.6)}
     n = remove_old(); m = Parts(M); d = (EAST - WEST) / np.hypot(*(EAST - WEST)); e = np.array([.9946, .1033]); w = np.array([-.986, -.167]); portal(m, EAST, e, RE, -8.9, -12.5, 21., 3.2); portal(m, WEST, w, RW, -7.2, -14.5, 17.5); tunnel(m)
     b = np.array([-e[1], e[0]]); m.box("black", EAST, e, b, 3.15, 3.26, 11.2, 18.7, RE, RE + 2.9); m.box("trim", EAST, e, b, 3.15, 3.7, 10.8, 19.1, RE + 2.9, RE + 3.3); m.box("wall", EAST, e, b, -1.6, 3.3, 21., 31., RE - 1, -9.9); m.box("trim", EAST, e, b, -1.7, 3.5, 21., 31., -9.9, -9.6); rail(m, "trim", EAST + e * 2.6 + b * 21, EAST + e * 2.6 + b * 31, -9.6)      # way into the escalator hall
     cutting(m, [(849, 1532.5), (832, 1541.5), (812, 1552.5)], True); cutting(m, [(853.5, 1500), (846, 1487), (839, 1474.5)], True); cutting(m, [(1046.5, 1537.4), (1064, 1536.6), (1080, 1534.8), (1094, 1531.8), (1111, 1522)], False); m.finish("Special | W-Z tunnel", list(M.values())); k = Parts(M); bridge(k); quay(k); k.finish("Special | Slasko-Dabrowski bridge", list(M.values())); print("WZ old bridge boxes", n, "tunnel faces", len(m.n), "bridge faces", len(k.n), flush=True)

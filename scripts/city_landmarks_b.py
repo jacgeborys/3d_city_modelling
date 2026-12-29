@@ -44,9 +44,9 @@ def spire_n(): return crescent("Warsaw Spire north", 22, [(-1004.2, -112.2), (-9
 def spire_e(): return crescent("Warsaw Spire east", 23, [(-899.4, -73.6), (-908.2, -85.5), (-914.7, -99), (-917.8, -110), (-918.6, -121), (-916.8, -136), (-910.8, -154.7)], [(-888, -148.2), (-892.8, -131), (-893.6, -115.5), (-890.2, -103.5), (-879.2, -87)], 51.6)
 
 
-def mennica():
-    s = Tower("Mennica", 24); s.lite = True; g0 = -3.; A = [(-900.7, -233.4), (-889, -274.2), (-842, -260.2), (-847.8, -238.4), (-874.7, -246), (-879.6, -228)]; B = [(-884.2, -219.4), (-877, -245), (-856.6, -239.4), (-862.9, -214)]
-    grid = dict(storey=3.62, bay=1.42, glass="coal", mull=("graph", .06, .10), strong=6, heavy=("frame", .30, .30), ledge=("frame", .24, .24), sill=0, lit=.16, blind=.06, vary=.05)      # floor-high glass; thin pale line per floor, slim pier every six panes (2022 obliques)
+def generation():      # Generation Park Y at Rondo Daszynskiego (called Mennica by mistake until 29 Dec 2026; the roof keys keep that name)
+    s = Tower("Generation Park Y", 24); s.lite = True; g0 = -3.; A = [(-900.7, -233.4), (-889, -274.2), (-842, -260.2), (-847.8, -238.4), (-874.7, -246), (-879.6, -228)]; B = [(-884.2, -219.4), (-877, -245), (-856.6, -239.4), (-862.9, -214)]
+    grid = dict(storey=3.62, bay=1.42, glass="coal", mull=("graph", .10, .14), strong=5, heavy=("paleframe", .85, .42), ledge=("paleframe", .95, .38), sill=.55, span="graph", lit=.16, blind=.22, vary=.10)      # pale grid of posts and floor bands with dark windows set back, as on the lower buildings of the complex (2022 obliques)
     for P, top, name in ((B, 124, "mennica2"), (A, 131, "mennica")):
         for w in edges(P): s.curtain(w, g0, top, **grid); s.edge("stone", w, 0, g0, top + (4.6 if P is A else 1.4), .8); (s.louvres(w, top, top + 4.6, "steel", 1.45, .3, 1) if P is A else None)
         z = 133.2 if P is A else 124.; s.roof(name, P, z, "darkdeck" if P is A else "terrace"); s.parapet("stone", P, z, z + 2.3 if P is A else z + 1.5)

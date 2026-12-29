@@ -69,16 +69,44 @@ class Bits:
 _WZ = set()                                                                      # deck numbers built by city_wz.py
 
 
+def tidy(d):
+    """Edges and levels without the bites and bumps left by cables, masts, signs and ramps: gaps up to 84 m are closed, the level is smoothed; the ends stay."""
+    n = len(d["c"])
+    if n < 12: return
+    def run(a, k, f): q = np.pad(a, k, mode="edge"); return f(np.stack([q[i:i + n] for i in range(2 * k + 1)]), axis=0)
+    soft = lambda a, k: run(a, k, np.mean); wide = min(7, n // 4)
+    for e in ("l", "r"): a = np.array(d[e], float); a[0], a[-1] = max(a[0], np.median(a[1:4])), max(a[-1], np.median(a[-4:-1])); a = run(run(a, wide, np.max), wide, np.min); a = run(run(a, 1, np.min), 1, np.max); d[e] = soft(soft(a, 2), 1)
+    c = np.array(d["c"], float); z = soft(soft(run(c[:, 2], 3, np.median), 3), 2); f = np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 5, 0, 1); c[:, 2] += (z - c[:, 2]) * f; d["c"] = c
+
+
+def ease(d, c):
+    """River decks without a hand model: one smooth curve in plan and level instead of the ripples of the measurement (robust cubic / quartic fit); the ends stay."""
+    n = len(c); x = np.linspace(-1, 1, n); e = c[-1, :2] - c[0, :2]; e = e / np.hypot(*e); q = c[:, :2] - c[0, :2]; v = q @ np.array([-e[1], e[0]]); f = np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 6, 0, 1)
+    def fit(y, k):
+        w = np.ones(n)
+        for _ in range(15): g = np.polyval(np.polyfit(x, y, k, w=w), x); w = 1 / (1 + ((y - g) / .25) ** 2) ** .5
+        return g
+    g = fit(v, 3); h = fit(c[:, 2], 4)
+    if np.median(abs(g - v)) < .6: c[:, :2] += np.outer((g - v) * f * (abs(g - v) < 6), (-e[1], e[0]))
+    if np.median(abs(h - c[:, 2])) < .5: c[:, 2] += (h - c[:, 2]) * f * (abs(h - c[:, 2]) < 2.5)
+
+
 def decks():
     if not _B:
-        import city_wz
+        import city_wz, city_river
         for i, d in enumerate(json.loads((C.D / "bridges.json").read_text())):
             c = np.array(d["c"]); mid = c[len(c) // 2].copy(); d["i"] = i; t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]; ax = city_wz.AX; far = 1e9
             for a, b in zip(ax[:-1], ax[1:]): e = b - a; s = np.clip(((mid[:2] - a) @ e) / (e @ e), 0, 1); far = min(far, np.hypot(*(mid[:2] - a - s * e)))
             along = np.hypot(*(c[-1, :2] - c[0, :2])) > 30 and far < 22 and mid[0] > 1000
             if "sko-D" in d["name"] or along or np.sort(c[:, 2] - c[:, 3])[-2] < 1.2: ("sko-D" in d["name"] or along) and _WZ.add(i); continue
+            if d["name"] != "Plac Na Rozdrozu": tidy(d); c = np.array(d["c"])
             if d["name"] != "Plac Na Rozdrozu":                                   # line moved to the middle between the measured edges; ends run into the ground
-                l, r = np.array(d["l"]), np.array(d["r"]); c[:, :2] += np.c_[-t[:, 1], t[:, 0]] * ((l - r) / 2)[:, None]; t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]; d["h"] = (l + r) / 2; d["w"] = float(np.median(l + r))
+                l, r = np.array(d["l"]), np.array(d["r"]); c[:, :2] += np.c_[-t[:, 1], t[:, 0]] * ((l - r) / 2)[:, None]; t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]; d["h"] = (l + r) / 2; ax_ = city_river.axis(d)
+                if d["river"] and not ax_ and len(c) > 30: ease(d, c); t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]
+                if ax_:                                                           # river bridges by hand: dead straight axis
+                    m_, e_ = np.array(ax_[0]), np.array(ax_[1]); q = c[:, :2] - m_; v = q[:, 0] * -e_[1] + q[:, 1] * e_[0]; c[:, :2] -= np.outer(np.where(abs(v) < 6, v, 0), (-e_[1], e_[0])); t = np.sign(e_ @ (c[-1, :2] - c[0, :2])) * np.tile(e_, (len(c), 1))
+                    if "Laz" not in d["name"] and "azienk" not in d["name"]: d["h"] = np.where((np.arange(len(c)) < 73) | ("Poniatow" in d["name"]), 12.8 if "Poniatow" in d["name"] else 15.7, d["h"])
+                d["w"] = float(np.median(l + r))
                 for k, o in ((0, 1), (len(c) - 1, -1)):
                     e = float(height(*c[k, :2])) + .1 - c[k, 2]; m = min(5, len(c) // 2)
                     if abs(e) < 1.8: c[k + o * np.arange(m), 2] += e * (1 - np.arange(m) / m)
@@ -146,17 +174,19 @@ def streets(b):
 
 
 def bridges():
-    S = C.simple; M = {"road": S("Bridge | asphalt", (.112, .111, .108), .9), "bed": S("Bridge | ballast", (.17, .15, .13), .95), "conc": S("Bridge | concrete", (.40, .39, .365), .85), "steel": S("Bridge | steel", (.17, .20, .22), .5, .3), "stone": S("Bridge | stone", (.40, .37, .32), .85), "rail": S("Bridge | railing", (.30, .32, .33), .5, .4), "paint": S("Bridge | paint", (.62, .62, .59), .7), "walk": S("Bridge | walkway", (.33, .32, .30), .85), "white": S("Bridge | pylon", (.62, .62, .60), .6), "track": S("Bridge | track", (.16, .15, .145), .4, .7)}
+    S = C.simple; M = {"road": S("Bridge | asphalt", (.112, .111, .108), .9), "bed": S("Bridge | ballast", (.17, .15, .13), .95), "conc": S("Bridge | concrete", (.40, .39, .365), .85), "steel": S("Bridge | steel", (.17, .20, .22), .5, .3), "stone": S("Bridge | stone", (.40, .37, .32), .85), "rail": S("Bridge | railing", (.30, .32, .33), .5, .4), "paint": S("Bridge | paint", (.62, .62, .59), .7), "walk": S("Bridge | walkway", (.33, .32, .30), .85), "white": S("Bridge | pylon", (.62, .62, .60), .6), "track": S("Bridge | track", (.16, .15, .145), .4, .7),
+        "cycle": S("Bridge | cycle path", (.30, .115, .080), .85), "mast": S("Bridge | pylon concrete", (.47, .46, .42), .8), "cable": S("Bridge | cable", (.74, .74, .72), .45), "tram": S("Bridge | tram belt", (.235, .150, .082), .9), "redrail": S("Bridge | red railing", (.21, .062, .050), .6), "arch": S("Bridge | pale steel", (.50, .53, .55), .5, .1), "girder": S("Bridge | grey girder", (.30, .33, .35), .5, .1), "plaster": S("Bridge | white plaster", (.72, .71, .67), .85), "hole": S("Bridge | opening", (.016, .016, .018), .8)}
     old = bpy.data.objects.get("City | bridges")
     if old: bpy.data.objects.remove(old)
     b = Bits(M); n = 0; done = {}
-    import city_rozdroze; city_rozdroze.build()
+    import city_rozdroze, city_river; city_rozdroze.build()
     on = {}; Q = json.loads((C.D / "bridge_roads.json").read_text())
     for q in Q:
         for i in {v[3] for v in q["p"]}: on.setdefault(i, set()).add(q["kind"])
     ALL = decks(); n_, wide = streets(b); print("SHAPE streets over decks", n_, flush=True)
     for d in ALL:
         if d["name"] == city_rozdroze.NAME: continue                              # a square, not a road deck
+        if city_river.build(b, d): n += 1; done[d["name"]] = 1; continue          # the three hand-made river bridges
         c, t, w, name = d["c"].copy(), d["t"], d["w"], d["name"]; p = c[:, :3].copy(); p[:, 2] += .05; L = (len(c) - 1) * 6; clear = c[:, 2] - c[:, 3]; h = w / 2; E = d["h"][:, None]; kinds = on.get(d["i"], set()); side = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; up = np.array([0, 0, 1.]); rail = "rednicow" in name or ("Gda" in name and w < 14) or kinds == {"rail"}; arch = "Poniatow" in name; stay = "tokrzyski" in name or "iekierkow" in name
         big = d["river"]; deep = 3.2 if big and not (arch or rail or stay) else 1.9 if clear.max() > 4 else .9; b.tube("bed" if rail else "road", p, t, -E, E, -.5, 0.); n += 1
         for s, joint in ((1, d["jl"]), (-1, d["jr"])):                            # no parapet along the edge shared with a twin deck

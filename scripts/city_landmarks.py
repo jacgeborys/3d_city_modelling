@@ -387,8 +387,8 @@ def spire():
 
 exec(compile((ROOT / "scripts/city_landmarks_b.py").read_text(encoding="utf8"), "city_landmarks_b.py", "exec"))      # second batch and the Royal Castle
 
-ALL = dict(varso=varso, unit=unit, zlota=zlota, inter=inter, marriott=marriott, lim=lim, atlas=atlas, skyliner=skyliner, skylight=skylight, spire=spire, novotel=novotel, spire_n=spire_n, spire_e=spire_e, mennica=mennica, hilton=hilton, towarowa=towarowa, wtt=wtt, bridge=bridge, castle=castle)
-VIEW = dict(varso=20, unit=-15, zlota=62, inter=60, marriott=20, lim=20, atlas=-65, skyliner=-60, skylight=-25, spire=30, novotel=60, spire_n=25, spire_e=-50, mennica=-35, hilton=-60, towarowa=-50, wtt=40, bridge=40, castle=-55)       # camera bearing, degrees east of south
+ALL = dict(varso=varso, unit=unit, zlota=zlota, inter=inter, marriott=marriott, lim=lim, atlas=atlas, skyliner=skyliner, skylight=skylight, spire=spire, novotel=novotel, spire_n=spire_n, spire_e=spire_e, generation=generation, hilton=hilton, towarowa=towarowa, wtt=wtt, bridge=bridge, castle=castle)
+VIEW = dict(varso=20, unit=-15, zlota=62, inter=60, marriott=20, lim=20, atlas=-65, skyliner=-60, skylight=-25, spire=30, novotel=60, spire_n=25, spire_e=-50, generation=-35, hilton=-60, towarowa=-50, wtt=40, bridge=40, castle=-55)       # camera bearing, degrees east of south
 
 
 def main():
