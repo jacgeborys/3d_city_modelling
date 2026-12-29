@@ -40,8 +40,11 @@ def roof_mat():
     return put(Base_Color=mix(r > .001, c, tile), Roughness=.8)
 
 
+KEEP = [58583]                                                                   # Copper-Roof Palace: the hipped roofs of the city model are better than the crumpled LiDAR surface
+
+
 def roofs(m):
-    Z = np.load(D / ("lidar_roofs_v2.npz" if (D / "lidar_roofs_v2.npz").exists() else "lidar_roofs.npz")); key = lambda c: set(map(tuple, np.round(c * 20).astype(int).tolist())); gone = key(Z["gone"]); seen = set()
+    Z = np.load(D / ("lidar_roofs_v2.npz" if (D / "lidar_roofs_v2.npz").exists() else "lidar_roofs.npz")); key = lambda c: set(map(tuple, np.round(c * 20).astype(int).tolist())); gone = key(Z["gone"]); seen = set(); L_ = np.load(D / "buildings.npz"); own = np.isin(L_["rb"], np.flatnonzero(np.isin(L_["fid"], KEEP))); gone -= key((np.add.reduceat(L_["rv"], np.r_[0, np.cumsum(L_["rn"])[:-1]]) / L_["rn"][:, None])[own])
     def hit(c): q = [tuple(k) for k in np.round(c * 20).astype(int).tolist()]; h = np.fromiter((k in gone for k in q), bool, len(q)); seen.update(k for k, j in zip(q, h) if j); return h
     n = sink(hit, ("City | roofs",)); ok = np.zeros(Z["gi"].max() + 1, bool); ok[Z["gi"][[tuple(q) in seen for q in np.round(Z["gone"] * 20).astype(int).tolist()]]] = True      # buildings replaced by a landmark have no old roof: skip them
     old = set(map(tuple, np.round(Z["parts"][:, :2] * 20).astype(int).tolist())); top = float(Z["parts"][:, 2].min()); low = sink(lambda c: (c[:, 2] > top) & np.fromiter((tuple(q) in old for q in np.round(c[:, :2] * 20).astype(int).tolist()), bool, len(c)), ("City | walls", "City | trim", "City | detail boxes")); print("SPECIAL old gables and chimneys", low, "of", len(Z["parts"]))

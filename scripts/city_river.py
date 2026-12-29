@@ -1,4 +1,4 @@
-"""Three Vistula bridges modelled by hand (Blender, in memory; called by city_shape.bridges()).
+"""Three Vistula bridges and the Poniatowski viaduct modelled by hand (Blender, in memory; called by city_shape.bridges()).
 
 build(b, d, z)   b: city_shape.Bits, d: deck from city_shape.decks(). True when the bridge is one of these three.
 Frame of each bridge: u metres along the axis from its west end, v to the left (north), z local altitude.
@@ -13,7 +13,22 @@ AXIS = {"tokrzyski": ((2417.63, 1030.70), (.79771, .60304), -220.1), "Poniatow":
 
 def axis(d):
     """(centre, direction, start) of a hand-modelled bridge or None. Only the river decks: the approaches keep the general model."""
+    if viaduct_(d): return AXIS["Poniatow"]
     return next((v for k, v in AXIS.items() if k in d["name"]), None) if d["river"] and len(d["c"]) > 60 else None
+
+
+def viaduct_(d):
+    """The unnamed 700 m deck between the National Museum and the Poniatowski bridge."""
+    if d.get("viaduct"): return True
+    c = np.array(d["c"])[:, :2]; return not d["name"] and len(c) > 100 and min(np.hypot(*(c[[0, -1]] - (2628.7, 293.3)).T)) < 15
+
+
+LEVEL = np.array([(-805, -10.72), (-798, -10.62), (-775, -10.8), (-760, -10.85), (-720, -11.3), (-680, -11.95), (-640, -12.5), (-600, -13.1), (-560, -13.75), (-520, -14.25), (-480, -14.75), (-440, -14.95), (-400, -15.15), (-360, -15.75), (-320, -16.4), (-280, -16.95), (-220, -17.1), (-160, -17.6), (-100, -18.2), (-60, -18.5), (2, -18.5)])      # u, level (0.5 m height raster)
+
+
+def lay(d, height):
+    """Viaduct deck on the axis of the bridge, from Aleje Jerozolimskie to the towers of the bridge."""
+    m, e, s0 = AXIS["Poniatow"]; m, e = np.array(m), np.array(e); u = np.arange(-805., 1., 5.); p = m + e * (u[:, None] + s0); d["c"] = np.c_[p, np.interp(u, *LEVEL.T), height(*p.T)]; d["t"] = np.tile(e, (len(u), 1)); d["h"] = np.interp(u, [-774, -771, -283, -279, -72, -66], [10.95, 12.2, 12.2, 14.9, 14.9, 12.2]); d["w"] = 24.4; d["viaduct"] = True; return d
 
 
 class Frame:
@@ -102,7 +117,9 @@ def tower(f, u0, u1, a0, a1, s, v0, v1, top, low, g):
     for x in (-1, 0, 1):                                                          # three small windows under the cornice on every face
         for q, d in ((V0, -s), (V1, s)): opening(f, cu + x * 1.25, q, z + top - 4.2, .7, 2.2, d)
         for q, d in ((u0, -1), (u1, 1)): opening(f, q, cv + x * 1.25, z + top - 4.2, .7, 2.2, d, False)
-    opening(f, cu, V0, z, 1.3, 2.9, -s); [opening(f, cu, q, z + top * .45, .6, 1.3, d) for q, d in ((V0, -s), (V1, s))]; W = s * (v1 - .6); f.box("plaster", a0, a1, V0, W, z - .3, z + low); crown(f, a0, a1, V0, W, z + low, 1.1, .6, 1.4); n = 3
+    opening(f, cu, V0, z, 1.3, 2.9, -s)
+    if a1 - a0 < 1: return
+    [opening(f, cu, q, z + top * .45, .6, 1.3, d) for q, d in ((V0, -s), (V1, s))]; W = s * (v1 - .6); f.box("plaster", a0, a1, V0, W, z - .3, z + low); crown(f, a0, a1, V0, W, z + low, 1.1, .6, 1.4); n = 3
     for i in range(n):
         x = a0 + (a1 - a0) * (i + .5) / n
         for q, d in ((V0, -s), (W, s)): opening(f, x, q, z + .1, 2.2, 3.9, d)
@@ -143,6 +160,49 @@ def ponia(f):
     for t in (-1.65, 1.65): f.sweep("rail", U, t - .025, t + .025, 5.9, 5.95, False)
 
 
+# ---------------------------------------------------------------- Poniatowski viaduct
+GATES = ((-495.6, -481.7), (-457.2, -443.9), (-279.3, -265.9), (-217.4, -204.0))      # pavilions over the streets, on both sides
+FEET = ((-757, -731, -705, -679, -653, -627, -601, -575, -549, -523, -496), (-481, -457.5), (-444, -423, -397, -371, -345, -319, -293, -279.5), (-266, -241.5, -217.5), (-204, -178, -152, -126, -100, -74))
+
+
+def viaduct(f):
+    U = np.unique(np.r_[np.arange(-805., 0., 3.), -774., -771., 0., -283., -279., -72., -66.]); H = f.half(U); both = (-1, 1); f.sweep("road", U, -H, H, -.7, .05); f.sweep("tram", U, -4.9, 4.9, .05, .15); W = U[U <= -66]; h = f.half(W); R = W[W >= -774]; k = f.half(R)
+    for t in (-1.65, 1.65): [f.sweep("track", U, t + g - .05, t + g + .05, .15, .19, False) for g in (-.72, .72)]
+    for s in both:
+        f.sweep("paint", U, s * 5.2 - .06, s * 5.2 + .06, .05, .07, False); f.sweep("paint", U, s * 10.2 - .06, s * 10.2 + .06, .05, .07, False); f.boxes("paint", np.arange(-802, 0, 6.), 2.6, s * 7.7 - .06, s * 7.7 + .06, .05, .07)
+        f.sweep("walk", W, s * 10.4, s * (h - .3), .05, .22); f.sweep("plaster", R, s * (k - .32), s * (k + .06), -1.1, .35); f.sweep("plaster", R, s * (k - .36), s * (k + .1), 1.05, 1.22); x = np.arange(-772, -68, 1.1); q = f.half(x); f.boxes("plaster", x, .5, s * (q - .28), s * (q + .0), .35, 1.05)      # balustrade
+    g_ = lambda u, v: min(float(np.interp(u, f.u, f.g)), float(f.deck(u)) - 5.) - 3.
+    for feet in FEET:
+        for a, e in zip(feet, feet[1:]):                                          # vault with closed spandrels, drawn between two piers
+            t = np.linspace(0, 1, 21); x = a + .8 + (e - a - 1.6) * t; rise = min(5.2, (e - a) * .24); y = f.deck(x) - 1.5 - rise * np.abs(2 * t - 1) ** 2.4; w = f.half(x) - .6; L, R = f.P(x, w, y), f.P(x, -w, y); f.b.band("conc", R, L)
+            for s in both: f.b.band("conc", *((f.P(x, s * w, y), f.P(x, s * w, f.deck(x) - .6))[::s])); f.b.band("plaster", f.P(x, s * (w + .12), y), f.P(x, s * (w + .12), y + .55))
+        for u in feet:
+            w = float(f.half(u)) - .6; z = float(f.deck(u)); f.box("conc", u - .85, u + .85, -w, w, -31.5, z - .7); [f.box("conc", u - 1.05, u + 1.05, s * w - .5, s * w + .5, -31.5, z - .7) for s in both]
+    f.box("conc", -775, -757, -11.8, 11.8, -26, float(f.deck(-770)) - .6); f.box("conc", -798, -775, -10.9, 10.9, -26, float(f.deck(-775)) - .5)
+    for u0, u1 in GATES:
+        f.box("conc", u0 + .3, u1 - .3, -12.5, 12.5, -31.5, float(f.deck((u0 + u1) / 2)) - .7)
+        for s in both:
+            z = float(f.deck((u0 + u1) / 2)); V0, V1 = s * 10.9, s * 15.2; top = z + 5.5; f.box("plaster", u0, u1, V0, V1, -31., top); crown(f, u0, u1, V0, V1, top, 1.1, .65, 1.45); f.box("plaster", u0 - .15, u1 + .15, V0 + s * .1, V1 + s * .15, z - .5, z); n = 4
+            for i in range(n):
+                x = u0 + (u1 - u0) * (i + .5) / n
+                for q, d in ((V0, -s), (V1, s)): opening(f, x, q, z + .4, 1.5, 3.4, d)
+                if 0 < i < n - 1: opening(f, x, V1, z - 5.2, .8, 2.6, s)
+            opening(f, (u0 + u1) / 2, V1, -28.4, 3.4, 4.6, s); [opening(f, x, V1, -27.6, 1.2, 3.0, s) for x in (u0 + 2., u1 - 2.)]
+    # National Museum: two stair towers, arcade and stair gallery on the south side, station hall with its saddle roof on the north side
+    tower(f, -778.5, -773., -791.6, -778.5, -1, 11., 17., 13.7, 7., -25.5); tower(f, -778., -773., -778., -778., 1, 11.5, 17.5, 13.7, 0., -25.5)
+    f.box("plaster", -777.7, -773., -17., -33., -26., -8.2); crown(f, -777.7, -773., -17.5, -33., -8.2, 1., .6, 1.5); [opening(f, -773., v, -14., 1.3, 3.6, 1, False) for v in np.arange(-19.5, -32, -3.)]; f.box("plaster", -778.6, -772.4, -33., -38., -26., -4.4); crown(f, -778.6, -772.4, -33., -38., -4.4, 1.1, .65, 1.5); [opening(f, -772.4, v, z, 1.1, 2.6, 1, False) for v in (-34.4, -36.6) for z in (-23.6, -16., -9.)]
+    a, c = np.array([-794., -788, -782, -777.5, -773.5]), np.array([18.3, 25., 32.]); K = np.array([[-4., -5.2, -6.3, -7.4, -7.6], [-5., -6., -7., -8.2, -6.6], [-4.4, -5.6, -7.8, -7.6, -6.9]]); fine = lambda q, k: np.interp(np.linspace(0, len(q) - 1, k), np.arange(len(q)), q); A, B = fine(a, 17), fine(c, 9); Z = np.array([[np.interp(v, c, [np.interp(u, a, K[i]) for i in range(3)]) for u in A] for v in B]); G = f.P(*np.meshgrid(A, B), Z)
+    for d, key in ((0., "roofing"), (-.5, "roofing")): q = G + [0, 0, d]; f.b.quads(key, np.stack([q[:-1, :-1], q[:-1, 1:], q[1:, 1:], q[1:, :-1]], 2).reshape(-1, 4, 3))
+    for e in (G[0], G[-1], G[:, 0], G[:, -1]): f.b.band("roofing", e - [0, 0, .5], e)
+    I = f.P(*np.meshgrid(np.clip(A, -791, -775), np.clip(B, 20.5, 30.5)), Z - .4); lo = I.copy(); lo[..., 2] = -11.2
+    for e, k in ((I[0], lo[0]), (I[-1], lo[-1]), (I[:, 0], lo[:, 0]), (I[:, -1], lo[:, -1])): f.b.band("hole", k, e)
+    f.box("conc", -793, -773.5, 19., 32., -26., -10.9)
+    for u in np.arange(-757, -20, 26.):
+        z = float(f.deck(u))
+        for s in both: f.b.beam("rail", f.P(u, s * 5.05, z), f.P(u, s * 5.05, z + 9.), .2); f.b.beam("rail", f.P(u, s * 5.05, z + 8.9), f.P(u, s * 8., z + 9.4), .1); f.box("rail", u - .16, u + .16, s * 8. - .4, s * 8. + .4, z + 9.3, z + 9.45)
+        f.b.beam("rail", f.P(u, -5.05, z + 6.6), f.P(u, 5.05, z + 6.6), .05)
+
+
 # ---------------------------------------------------------------- Lazienkowski
 SPANS = (283.5, 360., 450., 540., 630., 706.); APPROACH = (24., 66., 100., 172., 209., 246.)
 
@@ -169,4 +229,4 @@ def laz(f):
 
 def build(b, d):
     if axis(d) is None: return False
-    f = Frame(b, d); (swieto if "tokrzyski" in d["name"] else ponia if "Poniatow" in d["name"] else laz)(f); return True
+    f = Frame(b, d); (swieto if "tokrzyski" in d["name"] else ponia if "Poniatow" in d["name"] else viaduct if viaduct_(d) else laz)(f); return True

@@ -111,7 +111,7 @@ def decks():
                     e = float(height(*c[k, :2])) + .1 - c[k, 2]; m = min(5, len(c) // 2)
                     if abs(e) < 1.8: c[k + o * np.arange(m), 2] += e * (1 - np.arange(m) / m)
             else: d["h"] = np.full(len(c), d["w"] / 2)
-            d["c"], d["t"] = c, t; _B.append(d)
+            d["c"], d["t"] = c, t; _B.append(city_river.lay(d, height) if city_river.viaduct_(d) else d)
     return _B
 
 
@@ -147,10 +147,10 @@ def pylons(d):
 
 def streets(b):
     """Streets, tram and rail tracks over the decks (bridge_roads.json): they carry on the lines of the streets on the ground, so both meet at the bank."""
-    import city_wz, city_rozdroze; by = {d["i"]: d for d in decks()}; sq = city_rozdroze.EDGE; n = 0; ax = city_wz.AX; reach = {i: np.full((2, len(d["c"])), np.nan) for i, d in by.items()}
+    import city_wz, city_rozdroze; by = {d["i"]: d for d in decks()}; sq = city_rozdroze.EDGE; n = 0; import city_river; own = {i for i, d in by.items() if city_river.viaduct_(d)}; ax = city_wz.AX; reach = {i: np.full((2, len(d["c"])), np.nan) for i, d in by.items()}
     for q in json.loads((C.D / "bridge_roads.json").read_text()):
         P = np.array([p[:2] for p in q["p"]], float); at = np.array([p[3] for p in q["p"]]); mid = P[len(P) // 2]
-        if set(at) & _WZ or ((P > sq.min(0) - 3) & (P < sq.max(0) + 3)).all(1).any(): continue
+        if set(at) & _WZ or np.mean([i in own for i in at]) > .5 or ((P > sq.min(0) - 3) & (P < sq.max(0) + 3)).all(1).any(): continue
         if mid[0] > 1000 and min(np.hypot(*(mid - a - np.clip(((mid - a) @ (e - a)) / ((e - a) @ (e - a)), 0, 1) * (e - a))) for a, e in zip(ax[:-1], ax[1:])) < 22: continue
         t = np.gradient(P, axis=0); t /= np.hypot(*t.T)[:, None]; side = np.c_[-t[:, 1], t[:, 0]]; hw = q["w"] / 2; L, R = np.full(len(P), hw), np.full(len(P), hw); z = np.full((len(P), 2), np.nan)
         for i in set(at) & set(by):
@@ -175,7 +175,7 @@ def streets(b):
 
 def bridges():
     S = C.simple; M = {"road": S("Bridge | asphalt", (.112, .111, .108), .9), "bed": S("Bridge | ballast", (.17, .15, .13), .95), "conc": S("Bridge | concrete", (.40, .39, .365), .85), "steel": S("Bridge | steel", (.17, .20, .22), .5, .3), "stone": S("Bridge | stone", (.40, .37, .32), .85), "rail": S("Bridge | railing", (.30, .32, .33), .5, .4), "paint": S("Bridge | paint", (.62, .62, .59), .7), "walk": S("Bridge | walkway", (.33, .32, .30), .85), "white": S("Bridge | pylon", (.62, .62, .60), .6), "track": S("Bridge | track", (.16, .15, .145), .4, .7),
-        "cycle": S("Bridge | cycle path", (.30, .115, .080), .85), "mast": S("Bridge | pylon concrete", (.47, .46, .42), .8), "cable": S("Bridge | cable", (.74, .74, .72), .45), "tram": S("Bridge | tram belt", (.235, .150, .082), .9), "redrail": S("Bridge | red railing", (.21, .062, .050), .6), "arch": S("Bridge | pale steel", (.50, .53, .55), .5, .1), "girder": S("Bridge | grey girder", (.30, .33, .35), .5, .1), "plaster": S("Bridge | white plaster", (.72, .71, .67), .85), "hole": S("Bridge | opening", (.016, .016, .018), .8)}
+        "cycle": S("Bridge | cycle path", (.30, .115, .080), .85), "mast": S("Bridge | pylon concrete", (.47, .46, .42), .8), "cable": S("Bridge | cable", (.74, .74, .72), .45), "tram": S("Bridge | tram belt", (.235, .150, .082), .9), "redrail": S("Bridge | red railing", (.21, .062, .050), .6), "arch": S("Bridge | pale steel", (.50, .53, .55), .5, .1), "girder": S("Bridge | grey girder", (.30, .33, .35), .5, .1), "roofing": S("Bridge | brown roofing", (.085, .065, .052), .8), "plaster": S("Bridge | white plaster", (.72, .71, .67), .85), "hole": S("Bridge | opening", (.016, .016, .018), .8)}
     old = bpy.data.objects.get("City | bridges")
     if old: bpy.data.objects.remove(old)
     b = Bits(M); n = 0; done = {}
@@ -186,7 +186,7 @@ def bridges():
     ALL = decks(); n_, wide = streets(b); print("SHAPE streets over decks", n_, flush=True)
     for d in ALL:
         if d["name"] == city_rozdroze.NAME: continue                              # a square, not a road deck
-        if city_river.build(b, d): n += 1; done[d["name"]] = 1; continue          # the three hand-made river bridges
+        if city_river.build(b, d): n += 1; done[d["name"] or "Poniatowski viaduct"] = 1; continue          # the three hand-made river bridges
         c, t, w, name = d["c"].copy(), d["t"], d["w"], d["name"]; p = c[:, :3].copy(); p[:, 2] += .05; L = (len(c) - 1) * 6; clear = c[:, 2] - c[:, 3]; h = w / 2; E = d["h"][:, None]; kinds = on.get(d["i"], set()); side = np.c_[-t[:, 1], t[:, 0], np.zeros(len(t))]; up = np.array([0, 0, 1.]); rail = "rednicow" in name or ("Gda" in name and w < 14) or kinds == {"rail"}; arch = "Poniatow" in name; stay = "tokrzyski" in name or "iekierkow" in name
         big = d["river"]; deep = 3.2 if big and not (arch or rail or stay) else 1.9 if clear.max() > 4 else .9; b.tube("bed" if rail else "road", p, t, -E, E, -.5, 0.); n += 1
         for s, joint in ((1, d["jl"]), (-1, d["jr"])):                            # no parapet along the edge shared with a twin deck

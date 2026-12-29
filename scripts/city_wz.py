@@ -25,14 +25,31 @@ def patch():
 WALL = np.array([(-119, -29.), (-118.9, -22.6), (-112, -22.), (-98, -21.3), (-90, -20.3), (-70, -13.6), (-62, -13.1)])      # u, v of the retaining wall beside the south ramp (LiDAR 2025)
 
 
+CURVE = np.array([(60.0, 1102.88, 1552.13, 10.70, -20.31, -21.4), (66.0, 1108.89, 1552.58, 10.70, -20.33, -21.6), (72.0, 1114.90, 1553.05, 10.70, -20.34, -21.9), (78.0, 1120.91, 1553.57, 10.70, -20.36, -22.1), (84.0, 1126.91, 1554.14, 10.70, -20.38, -22.4), (90.0, 1132.90, 1554.78, 10.70, -20.39, -22.7), (96.0, 1138.89, 1555.49, 10.70, -20.41, -23.0), (102.0, 1144.84, 1556.41, 9.95, -20.43, -23.1), (108.0, 1150.74, 1557.64, 9.20, -20.45, -23.2), (114.0, 1156.61, 1559.00, 9.20, -20.48, -23.4), (120.0, 1162.50, 1560.28, 9.20, -20.50, -23.7), (126.0, 1168.36, 1561.67, 9.20, -20.52, -24.0), (132.0, 1174.20, 1563.21, 9.20, -20.54, -24.3), (138.0, 1180.00, 1564.92, 9.20, -20.55, -24.5), (144.0, 1185.77, 1566.78, 9.20, -20.57, -24.8), (150.0, 1191.48, 1568.80, 9.20, -20.59, -25.0), (156.0, 1197.17, 1570.91, 9.31, -20.61, -25.2), (162.0, 1202.80, 1573.18, 9.48, -20.62, -25.5), (168.0, 1208.36, 1575.59, 9.64, -20.64, -25.8), (174.0, 1213.65, 1578.58, 9.85, -20.65, -26.4), (180.0, 1218.85, 1581.70, 10.07, -20.66, -27.1), (186.0, 1223.94, 1584.95, 10.30, -20.67, -27.2), (192.0, 1229.04, 1588.14, 10.64, -20.68, -27.2), (198.0, 1234.06, 1591.44, 10.76, -20.70, -27.2), (204.0, 1239.09, 1594.72, 10.78, -20.70, -27.2), (210.0, 1244.06, 1598.09, 10.80, -20.71, -27.2), (216.0, 1248.98, 1601.53, 10.82, -20.72, -27.2), (222.0, 1253.86, 1605.03, 10.84, -20.72, -27.2), (228.0, 1258.72, 1608.58, 10.86, -20.73, -27.2), (234.0, 1263.55, 1612.16, 10.88, -20.73, -27.2), (240.0, 1268.37, 1615.74, 10.90, -20.74, -27.2)])      # road between tunnel and embankment: station, x, y, half width, level, ground at the foot of the wall on the palace side (0.5 m height raster)
+OPEN = (182., 237.)                                                              # stations of the open span of the Pancera viaduct
+
+
+def curve(x, y):
+    """Place on the curved road: station, distance to the left of its middle, half width, level, foot; station is nan away from it."""
+    x, y = np.asarray(x, float), np.asarray(y, float); sh = x.shape; x, y = x.ravel(), y.ravel(); near = (x > 1090) & (x < 1285) & (y > 1525) & (y < 1645); out = np.full((5, x.size), np.nan)
+    if near.any():
+        p = np.c_[x[near], y[near]]; best = np.full(len(p), 1e9); o = np.full((5, len(p)), np.nan)
+        for a, b in zip(CURVE[:-1], CURVE[1:]):
+            e = b[1:3] - a[1:3]; L = np.hypot(*e); e = e / L; w = p - a[1:3]; f = w @ e; v = w[:, 1] * e[0] - w[:, 0] * e[1]; g = np.clip(f / L, 0, 1); d = np.hypot(f - g * L, v); k = (d < best) & (f > -3) & (f < L + 3); best = np.where(k, d, best); o[:, k] = np.stack([a[0] + g * (b[0] - a[0]), v, *(a[i] + g * (b[i] - a[i]) for i in (3, 4, 5))])[:, k]
+        o[0, best > 26] = np.nan; out[:, near] = o
+    return out.reshape(5, *sh)
+
+
 def plateau(u): return np.interp(u, [-119, -98, -78], [-22.5, -22., -21.45])
 
 
 def steps(p):
     """The LiDAR ground is smoothed across the retaining walls at the old-town end: put the drop back where the wall stands."""
     z = p["z"]; j, i = np.mgrid[:z.shape[0], :z.shape[1]]; q = np.stack([i + float(p["x0"]) - A[0], j + float(p["y0"]) - A[1]], -1); u, v = q @ T, q @ N_; line = np.interp(u, *WALL[1:].T)
-    z = np.where((u > -119) & (u < -62) & (v < line) & (v > -27.5), np.minimum(z, -28.6), z); z = np.where((u > -119) & (u < -66) & (v >= line) & (v < -12.5), np.maximum(z, plateau(u)), z)
-    z = np.where((u > -76) & (u < -63) & (abs(v) < 13), np.maximum(z, -21.3), z); z = np.where((u >= -63) & (u < -56) & (abs(v) < 13), np.minimum(z, -28.4), z); p["z"] = z.astype(p["z"].dtype)
+    line = line + 1.; z = np.where((u > -119) & (u < -62) & (v < line) & (v > -27.5), np.minimum(z, -28.6), z); z = np.where((u > -119) & (u < -66) & (v >= line) & (v < -12.5), np.maximum(z, plateau(u)), z)
+    z = np.where((u > -76) & (u < -63) & (abs(v) < 13), np.maximum(z, -21.3), z); z = np.where((u >= -63) & (u < -56) & (abs(v) < 13), np.minimum(z, -28.4), z)
+    k, w, h, lv, ft = curve(i + float(p["x0"]), j + float(p["y0"])); a, b = OPEN; on = np.isfinite(k)
+    z = np.where(on & (k < a) & (abs(w) < h - 1.), lv - .35, z); z = np.where(on & (k > 84) & (k < a) & (w > h - 1.) & (w < h + 5.), np.minimum(z, ft), z); z = np.where(on & (k > a + 1) & (k < b - 1) & (abs(w) < 17), np.minimum(z, -27.4), z); z = np.where(on & (k >= b) & (abs(w) < h - 1.), lv - .35, z); p["z"] = z.astype(p["z"].dtype)
 
 
 def bilinear(x, y):
@@ -49,7 +66,7 @@ def height(q):
     for a, b in zip(AX[:-1], AX[1:]):
         t = b - a; L = np.hypot(*t); t = t / L; s = np.clip((x - a[0]) * t[0] + (y - a[1]) * t[1], 0, L); d = np.hypot(x - a[0] - s * t[0], y - a[1] - s * t[1]); near = d < best; best = np.where(near, d, best); at = np.where(near, s0 + s, at); lane = np.where(near, np.abs(np.cos(yaw - math.atan2(t[1], t[0]))), lane); s0 += L
     on = (best < 10.5) & (lane > .85); f = ((x - WEST[0]) * (EAST - WEST)[0] + (y - WEST[1]) * (EAST - WEST)[1]) / ((EAST - WEST) @ (EAST - WEST)); q[..., 2] = np.where(on & (f > 0) & (f < 1), RW + (RE - RW) * f + .05, q[..., 2])
-    u = (x - A[0]) * T[0] + (y - A[1]) * T[1]; over = on & (u > -262) & (u < END + RAMP); z = np.where(u < END, np.interp(u, *DECK.T), DECK[-1, 1] + (east_ground() + .3 - DECK[-1, 1]) * np.clip((u - END) / RAMP, 0, 1)); q[..., 2] = np.where(over, z + .1, q[..., 2]); return q
+    u = (x - A[0]) * T[0] + (y - A[1]) * T[1]; over = on & (u > -262) & (u < END + RAMP); z = np.where(u < END, np.interp(u, *DECK.T), DECK[-1, 1] + (east_ground() + .3 - DECK[-1, 1]) * np.clip((u - END) / RAMP, 0, 1)); q[..., 2] = np.where(over, z + .1, q[..., 2]); k, w, h, lv, _ = curve(x, y); q[..., 2] = np.where(np.isfinite(k) & (abs(np.nan_to_num(w, nan=99.)) < np.nan_to_num(h)) & (lane > .85), lv + .15, q[..., 2]); return q
 
 
 def trees(P):
@@ -134,6 +151,35 @@ def on_route(x, y):
     d = EAST - WEST; f = ((x - WEST[0]) * d[0] + (y - WEST[1]) * d[1]) / (d @ d); v = ((y - WEST[1]) * d[0] - (x - WEST[0]) * d[1]) / np.hypot(*d); return (f > 0) & (f < 1.005) & (abs(v) < 9.5)
 
 
+def curved(m):
+    """Road from the tunnel cutting to the embankment in one sweep: retaining wall on the palace side, low parapet on the grass slope, open span on piers over the car park (2022 obliques). Inferred: girders, pier size, railing."""
+    c = CURVE; t = np.gradient(c[:, 1:3], axis=0); t /= np.hypot(*t.T)[:, None]; n = np.c_[-t[:, 1], t[:, 0]]; S = np.arange(c[0, 0], c[-1, 0] + .1, 3.); f = lambda i, s: np.interp(s, c[:, 0], c[:, i]); O = np.c_[f(1, S), f(2, S)]; M = np.c_[np.interp(S, c[:, 0], n[:, 0]), np.interp(S, c[:, 0], n[:, 1])]; H, Z, F = f(3, S), f(4, S), f(5, S); last = len(S) - 1
+    O = np.vstack([O, A + T * -189.5]); M = np.vstack([M, N_]); H, Z, F = np.r_[H, 12.3], np.r_[Z, float(np.interp(-190, *DECK.T))], np.r_[F, -23.]; S = np.r_[S, S[-1] + 4.]
+    P = lambda i, v, z: (*(O[i] + M[i] * v), z); inside = lambda i: OPEN[0] <= S[i] and S[i + 1] <= OPEN[1] + 1.5
+    def strip(key, a, b, h, lo=None):                                             # a, b: functions of the half width; lo: also the sides down to lo
+        for i in range(len(S) - 1):
+            v = [sorted((a(H[k]), b(H[k]))) for k in (i, i + 1)]; q = [P(i, v[0][0], Z[i] + h), P(i + 1, v[1][0], Z[i + 1] + h), P(i + 1, v[1][1], Z[i + 1] + h), P(i, v[0][1], Z[i] + h)]; m.face(key, q)
+            if lo is not None: [m.face(key, [(*q[e][:2], q[e][2] - h + lo), (*q[g][:2], q[g][2] - h + lo), q[g], q[e]]) for e, g in ((0, 1), (2, 3))]
+    strip("asph", lambda h: -7.6, lambda h: 7.6, .12)
+    for s in (-1, 1):
+        strip("walk", lambda h: s * 7.6, lambda h: s * h, .26, .1); [strip("line", lambda h, v=v: s * v - .07, lambda h, v=v: s * v + .07, .135) for v in (3.35, 7.35)]; [strip("track", lambda h, g=g: s * 1.6 + g - .05, lambda h, g=g: s * 1.6 + g + .05, .15) for g in (-.72, .72)]
+        strip("trim", lambda h: s * (h - .1), lambda h: s * (h + .4), .62, -.9)      # solid parapet, light coping
+        for i in range(len(S) - 1): m.beam("rail", P(i, s * (H[i] + .15), Z[i] + 1.3), P(i + 1, s * (H[i + 1] + .15), Z[i + 1] + 1.3), .09, .09); m.beam("rail", P(i, s * (H[i] + .15), Z[i] + 1.3), P(i, s * (H[i] + .15) + .07, Z[i] + 1.3), .07, .7)
+    for i in range(len(S) - 1):
+        a, b = i, i + 1
+        if inside(i):                                                             # open span: slab and girders
+            m.face("steel", [P(a, -H[a], Z[a] - .6), P(a, H[a], Z[a] - .6), P(b, H[b], Z[b] - .6), P(b, -H[b], Z[b] - .6)])
+            for v in (-8.4, -5., -1.7, 1.7, 5., 8.4): m.beam("steel", P(a, v, Z[a] - .5), P(b, v, Z[b] - .5), .6, 1.15)
+        else:                                                                     # retaining walls; the one on the slope only shows its top
+            for s in (-1, 1): lo = (F[a] - 1.5, F[b] - 1.5) if s > 0 else (Z[a] - 3.5, Z[b] - 3.5); w = H[a] + .12, H[b] + .12; m.face("wall", [P(a, s * w[0], lo[0]), P(b, s * w[1], lo[1]), P(b, s * w[1], Z[b] - .5), P(a, s * w[0], Z[a] - .5)])
+    for s_, k in ((OPEN[0], 1), (OPEN[1], -1)):
+        i = int(abs(S - s_).argmin()); t_ = np.array([M[i][1], -M[i][0]]); m.box("wall", O[i], t_, M[i], -1.2, 1.2, -H[i] - .3, H[i] + .3, -30, Z[i] - .5)
+    for s_ in (200., 219.): i = int(abs(S - s_).argmin()); t_ = np.array([M[i][1], -M[i][0]]); [m.box("pier", O[i], t_, M[i], -.6, .6, v - .6, v + .6, -30, Z[i] - 2.2) for v in (-8.4, -2.8, 2.8, 8.4)]; m.box("pier", O[i], t_, M[i], -.75, .75, -9.4, 9.4, Z[i] - 2.4, Z[i] - 1.6)
+    for s_ in range(72, 236, 27):
+        i = int(abs(S - s_).argmin()); t_ = np.array([M[i][1], -M[i][0]])
+        for s in (-1, 1): v = s * (H[i] - .7); z = Z[i]; m.box("mast", O[i], t_, M[i], -.1, .1, v - .1, v + .1, z, z + 10.5); m.beam("mast", P(i, v, z + 10.5), P(i, v - s * 2.3, z + 10.8), .1, .1)
+
+
 def bridge(m):
     P = lambda u, v, z: (*(A + T * u + N_ * v), z); zt = lambda u: float(np.interp(u, *DECK.T)); W = 10.75; box = lambda key, u0, u1, v0, v1, z0, z1: m.box(key, A, T, N_, u0, u1, v0, v1, z0, z1); g = east_ground() + .3
     def slab(u0, u1, z0, z1, w=W, t=.45): m.face("deck", [P(u0, -w, z0), P(u1, -w, z1), P(u1, w, z1), P(u0, w, z0)]); m.face("steel", [P(u0, -w, z0 - t), P(u0, w, z0 - t), P(u1, w, z1 - t), P(u1, -w, z1 - t)]); [m.face("fascia", [P(u0, s * w, z0 - t), P(u1, s * w, z1 - t), P(u1, s * w, z1 + .12), P(u0, s * w, z0 + .12)]) for s in (-1, 1)]
@@ -145,16 +191,15 @@ def bridge(m):
         for a, b in zip(np.arange(u0, u1, 20.), np.r_[np.arange(u0 + 20., u1, 20.), u1]):
             z = lambda u, h: zt(u) + h; strip = lambda key, v0, v1, h: m.face(key, [P(a, v0, z(a, h)), P(b, v0, z(b, h)), P(b, v1, z(b, h)), P(a, v1, z(a, h))]); strip("asph", -7.6, 7.6, .12)
             for s in (-1, 1): e = sorted((s * 7.6, s * (w - .1))); strip("walk", *e, .26); m.face("walk", [P(a, s * 7.6, z(a, .1)), P(b, s * 7.6, z(b, .1)), P(b, s * 7.6, z(b, .26)), P(a, s * 7.6, z(a, .26))]); strip("line", s * 3.35 - .07, s * 3.35 + .07, .135); strip("line", s * 7.35 - .07, s * 7.35 + .07, .135); [strip("track", s * 1.6 + g - .05, s * 1.6 + g + .05, .15) for g in (-.72, .72)]
-    surface(-262, -192, 11.6); surface(-66, -26, 12.9); surface(-26, END, W)
+    curved(m); surface(-190, -66, 12.3); surface(-66, -26, 12.9); surface(-26, END, W)
     for s in (-1, 1):                                                             # embankment between the viaduct and the river street: low walls with parapet up to the mouths of the ramps
         for a in np.arange(-192, -98, 7.): b = min(a + 7., -98); box("wall", a, b, s * 12.6 - .3, s * 12.6 + .3, zt(a) - 3.5, zt(a) + .3); box("trim", a, b, s * 12.6 - .4, s * 12.6 + .4, zt(a) + .3, zt(a) + .5); m.beam("rail", P(a, s * 12.6, zt(a) + 1.3), P(b, s * 12.6, zt(b) + 1.3), .08, .08); [box("rail", u - .04, u + .04, s * 12.6 - .04, s * 12.6 + .04, zt(a) + .5, zt(a) + 1.3) for u in np.arange(a, b, 1.75)]
     for (a, v), (b, w_) in zip(WALL, WALL[1:]):
-        h = lambda u: float(plateau(u)); m.beam("wall", P(a, v, h(a) + .7), P(b, w_, h(b) + .7), .9, 9.); m.beam("trim", P(a, v, h(a) + .9), P(b, w_, h(b) + .9), 1.1, .25); m.beam("rail", P(a, v, h(a) + 1.6), P(b, w_, h(b) + 1.6), .08, .08)
+        h = lambda u: float(plateau(u)); m.beam("wall", P(a, v, h(a) + .7), P(b, w_, h(b) + .7), .9, 9.); m.beam("trim", P(a, v + 1.7, h(a) + .12), P(b, w_ + 1.7, h(b) + .12), 3.2, .5); m.beam("trim", P(a, v, h(a) + .9), P(b, w_, h(b) + .9), 1.1, .25); m.beam("rail", P(a, v, h(a) + 1.6), P(b, w_, h(b) + 1.6), .08, .08)
     m.beam("wall", P(-70, 13.2, -20.9), P(-62, 13.2, -20.9), .8, 9.)
-    for u0, u1 in ((-262, -192), (-66, -26)):                                     # Pancera viaduct, and the opening over the boulevards
+    for u0, u1 in ((-66, -26),):                                     # Pancera viaduct, and the opening over the boulevards
         slab(u0, u1, zt(u0) + .06, zt(u1) + .06, 11.6 if u0 < -200 else 12.9); [box("steel", u0, u1, v - .3, v + .3, zt(u0) - 1.6, zt(u0) - .4) for v in (-9, -5.4, -1.8, 1.8, 5.4, 9)]; handrail(u0, u1, 11.6 if u0 < -200 else 12.9)
         for u in (u0 + .8, u1 - .8): box("pier", u - 1.1, u + 1.1, *((-11.2, 11.2) if u0 < -200 else (-12.8, 12.8)), -36, zt(u) - 1.6 if u0 < u < u1 else zt(u))
-    for u in (-238, -215): [box("pier", u - .6, u + .6, v - .6, v + .6, -34, zt(u) - 1.6) for v in (-8, -2.7, 2.7, 8)]
     U = np.r_[-26., PIERS, END]
     for u0, u1 in zip(U, U[1:]):
         n = 4
@@ -175,7 +220,7 @@ def bridge(m):
     for i in range(n):
         a, b = END + RAMP * i / n, END + RAMP * (i + 1) / n; z0, z1 = (zt(END) + (g - zt(END)) * k / n for k in (i, i + 1)); slab(a, b, z0 + .06, z1 + .06); [m.face("pier", [P(a, s * (W - .3), -40), P(b, s * (W - .3), -40), P(b, s * (W - .3), z1 - .3), P(a, s * (W - .3), z0 - .3)]) for s in (-1, 1)]
         for s in (-1, 1): m.beam("rail", P(a, s * W, z0 + 1.1), P(b, s * W, z1 + 1.1), .1, .1)
-    for u in [-235, -215, -189, -163, -130, -99, -67, -34] + list(np.arange(-6, END, 39.7)):
+    for u in [-189, -163, -130, -99, -67, -34] + list(np.arange(-6, END, 39.7)):
         for s in (-1, 1):
             v = s * (10. if u < -30 else 7.6); z = zt(u); box("mast", u - .1, u + .1, v - .1, v + .1, z, z + 11.3); m.beam("mast", P(u, v, z + 11.3), P(u, v - s * 2.3, z + 11.6), .1, .1); box("mast", u - .14, u + .14, v - s * 2.3 - .45, v - s * 2.3 + .45, z + 11.5, z + 11.68)
 
