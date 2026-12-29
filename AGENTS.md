@@ -19,6 +19,7 @@
 
 ## Project constraints
 - Announce files before writing. Use new output names, preserve original data and scenes, and confirm destructive actions. Git repo: github.com/jacgeborys/3d_city_modelling (main). Commit code and docs only; data/, output/, *.blend and *.pt are gitignored.
+- Reference data: D:/QGIS/lidar/trees (parallel project, read only) has 0.5 m heights above ground and tree crowns for all Warsaw. Check it before downloading (docs/notes/34).
 - Prefer local official data. Label inferred details. Ask before bulk downloads with volume and timing estimates. RAM guard: keep about 1.5 GiB free (user lowered it from 4 GB on 19 Dec 2026; ONZ_MIN_FREE_GIB overrides).
 - For ONZ imagery use the highest verified zoom per layer. Probe with scripts/onz_zoom.py first. The legacy fetch_ukosne.py assumes z21. A network error leaves the maximum unknown.
 - Preserve measured silhouettes. Plausible rectilinear rooftop equipment and reused realistic car models are welcome.
