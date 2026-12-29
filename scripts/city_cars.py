@@ -17,6 +17,10 @@ def still(cam, near=420., far=5200., film=False):
     for k in ("car", "suv", "van", "bus", "tram"): F.MATS[k] = [paint, glass, tyre, head, tail, red if k in ("bus", "tram") else paint]
     colours = np.array([(.80, .80, .79), (.60, .61, .62), (.10, .10, .11), (.34, .35, .37), (.12, .20, .36), (.50, .09, .08), (.45, .40, .32), (.16, .26, .20)]); p = np.array([.22, .20, .23, .18, .07, .05, .03, .02]); Q = {k: T[k][12] for k in F.MATS}; s = T["parked"]; g = rng.choice(3, len(s), p=[.62, .30, .08])
     for i, k in enumerate(("car", "suv", "van")): Q[k] = np.vstack([Q[k], s[g == i]])
+    real = None if film or not (D / "cars_real.npy").exists() else np.load(D / "cars_real.npy"); tone = {}
+    if real is not None:                                                         # vehicles seen on the 2025 photo replace the simulated ones where the photo was read
+        for i, k in enumerate(("car", "suv", "van")): m = real[:, 3] == i; q = Q[k][~((Q[k][:, 0] > -1790) & (Q[k][:, 0] < 2200) & (Q[k][:, 1] > -2480) & (Q[k][:, 1] < 1860) & ~((Q[k][:, 0] > 206) & (Q[k][:, 1] < -430)))]; r = real[m]; Q[k] = np.vstack([q, np.c_[r[:, :2], np.zeros(len(r)), r[:, 2]].astype(q.dtype)]); tone.update({(round(float(x), 2), round(float(y), 2)): e for x, y, e in zip(r[:, 0], r[:, 1], r[:, 4:7])})
+    if real is not None: Q["bus"] = Q["bus"][[np.hypot(real[:, 0] - x, real[:, 1] - y).min() > 7.5 for x, y in Q["bus"][:, :2]]]
     def within(P, q): a = np.array(P, float); b = np.roll(a, -1, 0); x, y = q[:, :1], q[:, 1:2]; return ((((a[:, 1] > y) != (b[:, 1] > y)) & (x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / (b[:, 1] - a[:, 1] + 1e-12) + a[:, 0])).sum(1) % 2).astype(bool)
     squares = ([(955, 1560), (1052, 1560), (1052, 1640), (1040, 1712), (1012, 1735), (995, 1700), (955, 1665)], [(905, 1828), (957, 1880), (905, 1937), (850, 1885)])      # Castle Square and the Old Town market: no cars
     town = [(1040, 1690), (1075, 1800), (1000, 1960), (900, 2010), (790, 1890), (930, 1660)]                                                                                        # the walled town: residents only, about a quarter
@@ -28,6 +32,7 @@ def still(cam, near=420., far=5200., film=False):
     for k, q in Q.items():
         c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.min([np.linalg.norm(q[:, :3] - e, axis=1) for e in cam], 0)
         if k == "van": c = np.where(rng.random((len(q), 1)) < .6, .8, c)
+        if tone and k != "tram": c = np.array([tone.get((round(float(e[0]), 2), round(float(e[1]), 2)), d) for e, d in zip(q, c)])      # its own colour
         if k in ("bus", "tram"): c = np.tile((1., .80, .10), (len(q), 1))
         q = q + np.array([0, 0, .05, 0]); sets = [(f"{k} far", F.prototype(k, True), (d >= near * 2.5) & (d < far)), (f"{k} mid", F.prototype(k), (d >= (near if k in KINDS else 0)) & (d < near * 2.5))]
         if k in KINDS:

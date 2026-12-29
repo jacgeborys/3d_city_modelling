@@ -14,7 +14,8 @@ from rasterio.transform import from_origin
 from scipy.ndimage import binary_closing, binary_opening, median_filter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from city_bridges_data import surface, nmt, ROOT, D, OX, OY
-NAMES = {"Intraco": [77294], "North Gate": [15536], "Plac Unii": [41658], "Babka Tower": [109638], "Bliska Wola A": [138770], "Bliska Wola B": [138772], "Bliska Wola C": [138769], "Gdanski Business Center": [133454], "Inflancka": [130411], "Metropol": [97334], "Riviera": [94053], "Widok Towers": [28258], "Twin slabs Al. Jerozolimskie": [158203], "Blekitny Wiezowiec": [142277, 147425]}
+NAMES = {"Intraco": [77294], "North Gate": [15536], "Plac Unii": [41658], "Babka Tower": [109638], "Bliska Wola A": [138770], "Bliska Wola B": [138772], "Bliska Wola C": [138769], "Gdanski Business Center": [133454], "Inflancka": [130411], "Metropol": [97334], "Riviera": [94053], "Widok Towers": [28258], "Twin slabs Al. Jerozolimskie": [158203], "Blekitny Wiezowiec": [142277, 147425],
+         "Brown slab Krasinski": [34641], "Ilmet": [50470, 95852, 130871, 136973, 140440, 161764], "GUS": [17905, 28649, 58052], "Focus": [28078], "Ratusz": [99381], "Bank Polski": [16753, 127683, 154252, 165347, 51946]}
 
 EXTRA = {"Twin slabs Al. Jerozolimskie": [47.2, 65.8]}      # roofs too noisy for the histogram, level read from the raster
 

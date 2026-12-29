@@ -24,7 +24,7 @@ STYLE["Bliska Wola B"] = STYLE["Bliska Wola C"] = STYLE["Bliska Wola A"]; MAST =
 
 
 def clear():
-    b = np.load(C.D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [i for d in S.values() for i in d["ids"]])); st = np.r_[0, np.cumsum(b["rn"])[:-1]]; n = {}
+    b = np.load(C.D / "buildings.npz"); ids = np.flatnonzero(np.isin(b["fid"], [i for q, d in S.items() if q in STYLE or q.startswith("Blek") for i in d["ids"]])); st = np.r_[0, np.cumsum(b["rn"])[:-1]]; n = {}
     for name, c, o in (("City | walls", b["wv"].mean(1), b["wb"]), ("City | trim", b["tv"].mean(1), b["tb"]), ("City | detail boxes", b["ex"][:, :3] + b["ex"][:, 5:6] * [0, 0, .5], b["eb"]), ("City | roofs", np.add.reduceat(b["rv"], st) / b["rn"][:, None], b["rb"])): n[name[7:]] = (T.sink(same(c[np.isin(o, ids)]), (name,), -40.), int(np.isin(o, ids).sum()))
     print("TOWERS old parts", n, flush=True)
 
@@ -99,4 +99,4 @@ def blue():
 
 
 def build():
-    L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]}); blue().finish(); [tower(n, 70 + i).finish() for i, n in enumerate(S) if n in STYLE]
+    L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]}); blue().finish(); [tower(n, 70 + i).finish() for i, n in enumerate(S) if n in STYLE and n not in ("North Gate", "Metropol")]      # North Gate: city_towers3.py

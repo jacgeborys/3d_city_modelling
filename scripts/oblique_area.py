@@ -13,6 +13,7 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[1]; RAW = ROOT / "data/raw/ukosne_tiles"; Z = 20; S = 1.05; OX, OY = 636409., 487105.
 AREAS = {"stadium": (2920, 520, 3540, 1160), "oldtown": (720, 1340, 1340, 2110),
          "blue": (170, 1140, 360, 1340), "intraco": (-260, 2300, 40, 2500), "unii": (1450, -2350, 1650, -2150), "babka": (-1120, 2250, -920, 2450), "ochota": (-3000, -820, -2740, -600), "powazkowska": (-430, 2520, -230, 2760), "metropol": (560, 200, 720, 360), "hoza": (1190, -1940, 1390, -1740), "smolna": (930, -460, 1130, -160),
+         "brown": (190, 1470, 340, 1620), "gus": (590, -1960, 830, -1540), "northgate": (-150, 2310, 50, 2530), "arkady": (1080, 1610, 1290, 1860), "wtt": (-1160, 130, -980, 420),
          "river": (1080, 300, 1900, 1700, "ES")}      # local box, room for the lean of the picture included
 D = {"N": (0, 1), "E": (1, 0), "S": (0, -1), "W": (-1, 0)}; _g = Transformer.from_crs(2180, 3857, always_xy=True).transform; HALF = 20037508.342789244
 
