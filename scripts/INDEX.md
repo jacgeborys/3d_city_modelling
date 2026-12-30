@@ -182,3 +182,9 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 ## JSON configs in scripts/
 
 `facade_pts.json`, `facades.json`, `hooks.json`, `obl_fit_cfg.json`, `obl_gcps.json`, `onz_crowns.json`, `onz_district.json`, `onz_east_rows.json`, `onz_mid.json`, `onz_panel_west.json`, `onz_parking.json`, `onz_plant.json`, `onz_profiles.json`, `onz_round.json`, `onz_slabs.json`, `onz_sw.json`, `onz_tower_finish.json`, `onz_west.json`, `pdal_bldmask.json`, `pdal_colorize.json`, `pdal_dsm.json`, `pdal_dtm.json`, `pdal_ply.json`, `q22_facades.json`
+
+## Audit and optional trials (note 47)
+- city_preview47.py runs guarded paired Blender stills with local culling via city_cull, city_aerials, ram_guard and city_finish.
+- city_teatr.py models Teatr Wielki using city_street and city_towers5.
+- city_block47_data.py fits five roofs to local heights. city_block47.py builds the block using city_towers8.
+- city_audit47.py uses city_photo and city_block47_data for contact sheets, local controls and a separate measurement check.
