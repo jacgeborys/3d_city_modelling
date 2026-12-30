@@ -11,3 +11,5 @@ Done from the list in note 43: all 21 judged buildings, the six suggested landma
 
 Inferred: window counts, ornament, ground floors; Sejm and Library facades (no obliques there), Zelazna 54 (built after 2022, an empty plot in the obliques), the Library roof colours come from the 2025 orthophoto; plain red panel in place of the advertisement on Jana Pawla II 18.
 Known: crumpled LiDAR roofs on the ordinary tenements (worst round Hotel Polonia); ground at the Sejm still the blurred photo; buildings without obliques in note 43 not done.
+
+Mennica Legacy Tower: own module `city_mennica.py` (pale storey lines and fins, slot, lobby on columns, stepped terraces, signs); the leftovers of the first automatic model at its foot are cleared.

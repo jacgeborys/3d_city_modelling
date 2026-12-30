@@ -1,6 +1,6 @@
 """Sixth batch, by hand (Blender, in memory; city_aerials.py --real2 after city_towers4).
 
-build()  Mennica Legacy Tower with its slanted crown, the sixteen equal slabs of Osiedle Za Zelazna Brama (one mesh, sixteen objects), the metro pavilion at Patelnia
+build()  the sixteen equal slabs of Osiedle Za Zelazna Brama (one mesh, sixteen objects), the metro pavilion at Patelnia
 Measured: outlines (OSM, survey map), heights along roofs (LiDAR 2025), window rhythm (obliques). Inferred: flat layout behind balconies, plant on roofs, balcony depth.
 """
 import math
@@ -45,21 +45,6 @@ def clear_all():
 
 def oval(c, a, b, yaw, n=48, p=2.6):
     t = np.linspace(0, 2 * np.pi, n, endpoint=False); x, y = a * np.sign(np.cos(t)) * abs(np.cos(t)) ** (2 / p), b * np.sign(np.sin(t)) * abs(np.sin(t)) ** (2 / p); return np.c_[c[0] + x * math.cos(yaw) - y * math.sin(yaw), c[1] + x * math.sin(yaw) + y * math.cos(yaw)]
-
-
-def mennica():
-    P = np.array(MENNICA); g = ground(P); far = grow(P, 1.5); SITES.append((far, 220)); zones_out(107306, lambda c: inside(far, c) | (c[:, 2] > g + 26))
-    s = Tower("Mennica Legacy Tower", 77); s.bulk = True; top = lambda y: g + 115.5 + 23. * np.clip(-y / 62., 0, 1)      # the glass skin ends in one slanting line, low in the north
-    for w in edges(P): s.curtain(w, g - .5, g + 139, 3.75, 1.4, "mennica", top=lambda x, w=w: top(w.at(np.asarray(x, float), 0., 0.)[..., 1]), mull=("graph", .08, .42), ledge=("graph", .30, .10), sill=0, lit=.2, blind=.12)
-    Q = grow(P, -.5); s.cap("darkdeck", Q, top(Q[:, 1]) - 2.6); yaw = math.atan2(-41., 12.); c = np.array([-341.5, -41.])
-    ring = oval(c, 19.5, 14., yaw); low = oval(c, 17., 11.5, yaw); core = oval(c + (1.2, 1.), 14., 7.6, yaw); base = g + 112
-    for O, a, b in ((ring, base, g + 132.2), (core, g + 126, g + 139.4)):
-        for w in edges(O): s.blank("whitedrum", w, a, b, 999., .1); s.rail("whitedrum", w, np.array([0.]), np.array([w.w]), a, b, -.35, -.3)
-    s.cap("deck", low, g + 130.6); s.cap("deck", oval(c, 19.2, 13.7, yaw), g + 130.2); s.cap("darkdeck", grow(core, -.3), g + 136.6); u = np.array([math.cos(yaw), math.sin(yaw)]); v = np.array([-u[1], u[0]]); r = np.random.default_rng(4)
-    for a, b, lx, ly, h, k in ((7.6, 0, 2.6, 11, 2.2, "plant"), (4.4, 0, 2.6, 11, 2.2, "plant"), (-3, 0, 2.2, 9, 2.6, "graph"), (-6, 0, 2.2, 9, 2.4, "graph"), (-10, 1, 3, 5, 2., "alu")): x, y = c + (1.2, 1.) + u * a + v * b; s.box(k, x, y, g + 136.6, g + 136.6 + h, lx, ly, yaw, tone=[*[r.uniform(.8, 1.1)] * 3, 1])
-    for t in (-3.4, -1.1, 1.2, 3.5): x, y = c + (1.2, 1.) + u * 1. + v * t; s.drum("whitedrum", x, y, .95, g + 136.6, g + 140.2, 16)
-    for t in np.linspace(0, 2 * np.pi, 36, endpoint=False): i = int(t / 2 / np.pi * 48) % 48; s.beam("alu", (*ring[i], g + 132), (*low[i], g + 131.4), .16)
-    s.finish()
 
 
 def slab():
@@ -134,4 +119,4 @@ def patelnia():
 
 
 def build():
-    L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]}); mennica(); slabs(); patelnia(); clear_all()
+    L["MATS"].update({k[5:]: bpy.data.materials[k] for k in [m.name for m in bpy.data.materials] if k.startswith("LM | ") and "." not in k[-4:]}); slabs(); patelnia(); clear_all()
