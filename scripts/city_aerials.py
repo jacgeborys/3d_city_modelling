@@ -31,6 +31,10 @@ if opt("--light", "") == "morning": DAY = (0., 27., 112., 7.2, (1, .86, .70), .3
 
 for i_ in range(1, 9):      # --eye1 x,y,z,ax,ay,az,lens: a free camera, --shots eye1
     if opt(f"--eye{i_}", ""): q_ = [float(v) for v in opt(f"--eye{i_}", "").split(",")]; SHOTS[f"eye{i_}"] = (tuple(q_[:3]), tuple(q_[3:6]), q_[6])
+if opt("--sun", ""):                                                             # --sun height,direction in degrees (from north), or auto: a warm sun over the shoulder of the camera, 60 degrees off its axis, within the part of the sky the sun reaches
+    if opt("--sun", "") == "auto": import math; p_, a_ = SHOTS[opt("--shots", "").split(",")[0]][:2]; b_ = math.degrees(math.atan2(p_[0] - a_[0], p_[1] - a_[1])) % 360; q_ = [33., min([min(max((b_ + s_) % 360, 112.), 248.) for s_ in (60, -60)], key=lambda v: abs(abs((v - b_ + 180) % 360 - 180) - 60))]; print("SUN", [round(v) for v in q_], "camera looks from", round(b_))
+    else: q_ = [float(v) for v in opt("--sun", "").split(",")]
+    DAY = (DAY[0], q_[0], q_[1], 10.6, (1, .87, .73), .30, (.50, .59, .73), ((.52, .60, .73), *DAY[7][1:]), (1.07, 1.04, 1.02), DAY[9])
 BAKE = opt("--bake", "")      # save the scene cut down to what the --shots cameras see, for quick tries with city_street_try.py
 t0 = time.time(); REAL2 = "--real2" in C.argv      # full crowns, scanned surfaces, photographed sky, traffic
 if REAL2: import city_scans, city_oldtown, city_market, city_colours; city_scans.use(city_ground_mat); sc.get("ready") or city_colours.apply()
