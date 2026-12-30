@@ -21,11 +21,11 @@ MATS = {}
 FIN = {"frame": ((.27, .28, .28), .5, .2), "alu": ((.40, .44, .46), .34, .6), "white": ((.74, .75, .73), .5, .05), "graph": ((.045, .052, .058), .42, .4), "steel": ((.17, .20, .22), .36, .6),
        "joint": ((.012, .016, .02), .6, .1), "slab": ((.20, .21, .20), .7, 0), "deck": ((.27, .27, .26), .85, 0), "darkdeck": ((.10, .105, .11), .85, 0), "plant": ((.46, .47, .47), .6, .2),
        "seafoam": ((.36, .47, .43), .5, .1), "sage": ((.30, .34, .30), .55, .05), "bronze": ((.115, .105, .095), .45, .35), "red": ((.55, .05, .03), .5, 0), "verdigris": ((.10, .40, .33), .5, .1),
-       "terrace": ((.42, .25, .17), .8, 0), "ice": ((.52, .63, .72), .25, .3), "sign": ((.9, .92, .94), .4, 0), "green": ((.07, .16, .05), .9, 0),
+       "terrace": ((.42, .25, .17), .8, 0), "ice": ((.52, .63, .72), .25, .3), "zpale": ((.27, .36, .42), .28, .3), "sign": ((.9, .92, .94), .4, 0), "green": ((.07, .16, .05), .9, 0),
        "stone": ((.44, .42, .39), .6, .05), "granite": ((.34, .25, .22), .55, .05), "pale": ((.55, .60, .65), .5, .1), "aquatile": ((.36, .52, .54), .35, .2), "navy": ((.03, .09, .30), .4, 0),
        "plaster": ((.47, .20, .115), .85, 0), "cream": ((.55, .47, .36), .75, 0), "tile": ((.33, .115, .06), .8, 0), "copper": ((.27, .45, .38), .55, .1), "gold": ((.85, .55, .12), .25, .9), "pane": ((.035, .04, .05), .12, .5)}
 FLOOD = {"plaster": .55, "cream": .5, "copper": .16}                       # historic fronts are floodlit after dark
-GLASS = {"teal": (.42, .66, .66), "forest": (.27, .42, .34), "blue": (.34, .54, .74), "steel": (.36, .50, .64), "smoke": (.36, .44, .49), "jade": (.34, .56, .50), "umber": (.33, .35, .32), "aqua": (.42, .66, .68), "ink": (.20, .29, .40), "coal": (.17, .21, .25)}
+GLASS = {"teal": (.42, .66, .66), "forest": (.27, .42, .34), "blue": (.34, .54, .74), "steel": (.36, .50, .64), "smoke": (.36, .44, .49), "jade": (.34, .56, .50), "umber": (.33, .35, .32), "aqua": (.42, .66, .68), "ink": (.20, .29, .40), "coal": (.17, .21, .25), "zglass": (.095, .135, .145), "interglass": (.020, .036, .036), "skylightglass": (.028, .046, .046)}
 
 
 def night(t):
@@ -134,7 +134,7 @@ class Tower:
         q = (hue[g, j] < blind * 1.6) & (r.random(k) < .8); drop = r.choice([.25, .4, .6, .95], hue.shape)[g, j] * (st - sill); c = r.uniform(.16, .36, (k, 1)) * np.array([[1, .98, .92]]); s.pane("room", w, x0[q] + .05, x1[q] - .05, *[np.maximum(v[q] - drop[q], b[q] + sill) for v in (t0, t1)], t0[q] - .05, t1[q] - .05, -.12, tone=np.c_[c, r.uniform(0, .05, k)][q])
         f = np.zeros(k, bool) if panel is None else panel(i, j); tn = np.clip(1 + r.normal(0, vary, (k, 1)) + .10 * r.normal(0, 1, m)[j][:, None] * (vary > .05), .6, 1.5) * np.ones((1, 4)); a = r.normal(0, .012, k)
         s.pane("g:" + glass, w, x0[~f], x1[~f], b[~f], b[~f], t0[~f], t1[~f], .12, .12 + a[~f], tone=tn[~f]); s.n += k
-        if f.any(): s.pane("ice", w, x0[f] + .02, x1[f] - .02, b[f], b[f], t0[f], t1[f], .21, tone=tn[f])
+        if f.any(): s.pane(getattr(s, "panel_key", "ice"), w, x0[f] + .02, x1[f] - .02, b[f], b[f], t0[f], t1[f], .21, tone=tn[f])
         ii = np.arange(n + 1); h = ii % strong == 0 if strong else np.zeros(n + 1, bool); TT = np.minimum(T, z1)
         if getattr(s, "bulk", False) and top is None:                         # straight generated walls: one post per axis, one ledge per floor
             for sel, spec in ((~h, mull), (h, heavy)):
@@ -248,7 +248,7 @@ def unit():
 def zlota():
     """Flat west wall, south wall of two planes creased at 88 m, a tapering facet on the south-east corner, and the sail: a thin curved
     sheet with a straight slanted top that wraps the north corner, with the square block standing behind it. Offsets measured on wall returns."""
-    s = Tower("Zlota 44", 3); g0 = .3; ES, EN, NW, SW = [np.array(p) for p in ((309.3, -219.5), (300.3, -177), (264.8, -189), (278.8, -226.5))]
+    s = Tower("Zlota 44", 3); s.panel_key = "zpale"; g0 = .3; ES, EN, NW, SW = [np.array(p) for p in ((309.3, -219.5), (300.3, -177), (264.8, -189), (278.8, -226.5))]
     unit_ = lambda v: v / np.hypot(*v); out = lambda a, b: unit_(np.array([(b - a)[1], -(b - a)[0]])); ns, ne, nn = out(SW, ES), out(ES, EN), out(EN, NW); wd = unit_(SW - NW)
     def smooth(z, v, k=4): f = np.polyfit(z, v, k); return lambda h: np.polyval(f, h)
     v = lambda a: np.asarray(a)[..., None]
@@ -266,14 +266,19 @@ def zlota():
             j = -r.integers(0, 8); f = r.random() < share
             while j < 70: l = r.integers(2, 14) if f else r.integers(3, 16); M[i, max(j, 0):max(j + l, 0)] = f; f = not f; j += l
         return lambda i, j: M[i, j]
-    def dashes(seed):                                                        # sail: a pale and a dark band per storey, slipping now and then
-        r = np.random.default_rng(seed); M = r.random((40, 130)) < .16; return lambda i, j: (j % 2 == 0) ^ M[i // 3, j // 2 * 2]
-    body = dict(storey=3.45, bay=1.42, glass="steel", mull=("steel", .05, .18), ledge=("steel", .05, .18), sill=.3, lit=.3, blind=.25, vary=.12)
-    band = dict(storey=1.725, bay=1.45, glass="steel", mull=("steel", .04, .16), ledge=("alu", .05, .20), sill=0, lit=.3, blind=.05, vary=.10); H = 181.8
+    def bands(w, z1, top, seed):                                             # sail: one unbroken pale band per storey over dark glass, stepped up or down by half a metre for a few panes (obliques, 7 cm)
+        s.curtain(w, g0, z1, top=top, **band); r = np.random.default_rng(seed); n = max(1, round(w.w / 1.45)); X = np.linspace(0, w.w, n + 1); m = round((z1 - g0) / 3.45); h = (z1 - g0) / m; T = np.minimum(top(X), z1) - .15
+        for j in range(m):
+            i = 0; o = 0.
+            while i < n:
+                k = min(n, i + int(r.integers(2, 7))); o = float(r.choice([v for v in (-.45, 0., .45) if v != o], p=None)) if r.random() < .55 else o; q = np.arange(i, k); lo = g0 + j * h + .75 + o; hi = lo + 1.70 + (.45 if r.random() < .2 else 0.); a, b = np.minimum(hi, T[q]), np.minimum(hi, T[q + 1]); q, a, b = [v[np.minimum(a, b) > lo + .15] for v in (q, a, b)]; i = k
+                if len(q): l = np.full(len(q), lo); s.pane("zpale", w, X[q] + .03, X[q + 1] - .03, l, l, a, b, .20, tone=np.c_[np.ones((len(q), 3)) * r.uniform(.88, 1.10, (len(q), 1)), np.ones(len(q))])
+    body = dict(storey=3.45, bay=1.42, glass="zglass", mull=("steel", .05, .18), ledge=("steel", .05, .18), sill=.3, lit=.3, blind=.25, vary=.12)
+    band = dict(storey=3.45, bay=1.45, glass="zglass", mull=("steel", .05, .24), ledge=("steel", .06, .24), sill=0, lit=.15, blind=.05, vary=.14); H = 181.8
     west, front, facet, sail, turn = Bent(F, A, 40), Bent(A, B, 24), Bent(B, C, 9), Bent(C, D, 37), Bent(D, E, 23)
     s.curtain(west, g0, H, panel=runs(1, .45), **body); s.curtain(front, g0, H, panel=runs(2, .45), **body); s.curtain(facet, g0, 177, panel=runs(3, .5), **body); s.curtain(Bent(Eb, F, 14), g0, H, panel=runs(4, .45), **body)
     t1 = lambda x: 177. - 24. * np.asarray(x) / 37; t2 = lambda x: 153. - 8. * np.asarray(x) / 23
-    s.curtain(sail, g0, 177.4, panel=dashes(5), top=t1, **band); s.curtain(turn, g0, 153.5, panel=dashes(6), top=t2, **band)
+    bands(sail, 177.4, t1, 5); bands(turn, 153.5, t2, 6)
     back, side = Bent(B, Db, 37), Bent(Db, Eb, 23); s.curtain(back, 150, H, panel=runs(7, .45), **body); s.curtain(side, 139, H, panel=runs(8, .45), **body)
     for w, b, t in ((sail, back, t1), (turn, side, t2)):                       # closed top of the sheet
         x = np.linspace(0, w.w, 12); s.add("ice", w.at(x[:-1], t(x[:-1]), .3), w.at(x[1:], t(x[1:]), .3), b.at(x[1:], t(x[1:]) + .6), b.at(x[:-1], t(x[:-1]) + .6))
@@ -284,8 +289,8 @@ def zlota():
 
 def inter():
     s = Tower("InterContinental", 4); g0 = .4; SW, SE, NE, NW = (292.8, -87.3), (325.2, -74.8), (314.3, -44.2), (281.8, -55.5); K = [(319.7, -72.2), (307.5, -59.4), (302.1, -48.4)]; e = (324.0, -71.3)
-    tile = dict(storey=3.35, bay=1.75, glass="jade", mull=("seafoam", .72, .34), ledge=("seafoam", 1.45, .34), sill=.7, span="seafoam", lit=.42, blind=.4, back=.6)
-    band = dict(storey=3.35, bay=1.6, glass="jade", mull=("seafoam", .08, .2), ledge=("seafoam", .9, .42), sill=.5, span="seafoam", lit=.4, blind=.35)
+    tile = dict(storey=3.35, bay=1.75, glass="interglass", mull=("seafoam", .62, .34), ledge=("seafoam", 1.30, .34), sill=.65, span="seafoam", lit=.08, blind=.08, back=.6)
+    band = dict(storey=3.35, bay=1.6, glass="interglass", mull=("seafoam", .08, .2), ledge=("seafoam", .9, .42), sill=.5, span="seafoam", lit=.08, blind=.08)
     full = [SW, SE, NE, NW]; low = [SW, SE, e, *K, NW]
     for P, z0, z1 in ((full, g0, 24), (low, 24, 66), (full, 66, 143)):
         for i, w in enumerate(edges(P)):
@@ -294,7 +299,7 @@ def inter():
             else: s.curtain(w, z0, z1, **(band if P[i] == NW else tile))
     s.cap("seafoam", [e, NE, K[2], K[1], K[0]], 24); s.cap("seafoam", [e, NE, K[2], K[1], K[0]], 65.9); s.box("seafoam", 313.0, -46.3, 20, 66, 4.6, 4.6, .34)     # the corner leg under the overhang
     for i, w in enumerate(edges(full)):
-        s.curtain(w, 143, 149.5, storey=6.5, bay=1.75, glass="jade", mull=("seafoam", .16, .5), ledge=("seafoam", .5, .5), sill=0, lit=.8); s.blank("seafoam", w, 149.5, 153.8, 2.2, .35, 1.75); s.edge("seafoam", w, 0, g0 if i != 2 else 66, 153.8, 1.3)
+        s.curtain(w, 143, 149.5, storey=6.5, bay=1.75, glass="interglass", mull=("seafoam", .16, .5), ledge=("seafoam", .5, .5), sill=0, lit=.8); s.blank("seafoam", w, 149.5, 153.8, 2.2, .35, 1.75); s.edge("seafoam", w, 0, g0 if i != 2 else 66, 153.8, 1.3)
         s.sign("INTERCONTINENTAL", w, w.w * .5, 151.7, 1.7, .55, (.12, .25, .42), serif=True)
     s.roof("inter", full, 152.4); s.parapet("seafoam", full, 152.4, 154.); s.beam("white", (311, -64, 156.5), (321.5, -75, 156.5), .8, 8)
     return s
@@ -358,7 +363,7 @@ def skyliner():
 def skylight():
     s = Tower("Skylight", 9); g0 = -.4; S = curve([(367.6, -330.2), (380, -331.6), (393, -329.6), (408, -322.8), (423.4, -311.6)], 5); E = [(423.4, -311.6), (417.4, -288.8)]; N_ = curve([(417.4, -288.8), (400, -294), (384, -299.8), (367.6, -305.6)], 3); W_ = [(367.6, -305.6), (367.6, -330.2)]
     lean = lambda z, u: 1.2 * np.clip(1 - z / 60, 0, 1)
-    tile = dict(storey=3.55, bay=1.65, glass="jade", mull=("sage", .55, .30), ledge=("sage", 1.65, .30), sill=.9, span="sage", lit=.36, blind=.3, back=.6)
+    tile = dict(storey=3.55, bay=1.65, glass="skylightglass", mull=("sage", .32, .30), ledge=("sage", 1.40, .30), sill=.7, span="sage", lit=.10, blind=.10, back=.6)
     for i, p in enumerate((S, E, N_, W_)):
         w = Wall(p, lean if i == 0 else None); s.curtain(w, g0, 92, **tile); s.blank("sage", w, 92, 96.5, 2.2, .3, 1.65); s.edge("sage", w, 0, g0, 96.5, .7)
     P = np.vstack([S[:-1], E[:1], N_[:-1], W_[:1]]); s.roof("skylight", P, 95.8); s.parapet("sage", P, 95.8, 97.2); c = P.mean(0); Q = c + (P - c) * .82
