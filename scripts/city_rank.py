@@ -1,6 +1,6 @@
 """Which buildings deserve hand modelling: share of the saved aerial views each one fills, times how far the model is from the 2025 laser surface (py -3.8).
 
-  py -3.8 -W ignore scripts/city_rank.py            needs data/work/city/shape.npz (city_aerials.py --shapecheck) -> output/diagnostics/city_rank.csv
+  py -3.8 -W ignore scripts/city_rank.py            needs data/work/city/shape.npz (city_aerials.py --shapecheck) and hand.npz (city_rank_hand.py) -> output/diagnostics/city_rank.csv
 Seen: rays from every camera of city_aerials.py with a picture in output/renders, over the laser surface on a 3 m grid (6 x 6 km). Error: mean height difference inside the footprint, trees left out. Facades are not judged here.
 """
 import ast, csv, re
@@ -26,14 +26,17 @@ def main():
             q = p + d[live] * s; j, i = ((q[:, 0] - X0) / STEP).astype(int), ((q[:, 1] - Y0) / STEP).astype(int); ok = (j >= 0) & (j < nx) & (i >= 0) & (i < ny); z = np.full(len(q), -1e9); z[ok] = h[i[ok], j[ok]]; c = q[:, 2] < z; w = np.flatnonzero(live); hit[w[c]] = ids[i[c], j[c]]; live[w[c | (d[live][:, 2] * s + p[2] < -60)]] = False; s += max(1.5, s * .004)
         n = np.bincount(hit, minlength=len(seen)) / len(d); seen += n; q = n > best; best[q] = n[q]
         for i in np.flatnonzero(q): view[i] = k
+    H = np.load(D / "hand.npz"); c = H["cells"]; c = c[(c[:, 1] >= 0) & (c[:, 1] < nx) & (c[:, 2] >= 0) & (c[:, 2] < ny)]; who = ids[c[:, 2], c[:, 1]]; hand = {}
+    for i in np.unique(who[who > 0]):
+        n = c[who == i, 0]; k = np.bincount(n); hand[i] = (str(H["names"][k.argmax()]), k.max())
     e = np.abs(m - h); e = np.where(np.isfinite(e) & (m > -90), np.minimum(e, 40), 0); cnt = np.maximum(np.bincount(ids.ravel(), minlength=len(seen)), 1); err = np.bincount(ids.ravel(), e.ravel(), len(seen)) / cnt; top = np.bincount(ids.ravel(), (h - g).ravel(), len(seen)) / cnt; rows = []
-    for i, (p, a) in enumerate(B, 1): rows.append(dict(name=p.get("name") or " ".join(filter(None, (p.get("addr:street"), p.get("addr:housenumber")))) or "-", x=round(a.centroid.x), y=round(a.centroid.y), area=round(a.area), height=round(float(top[i])), seen=round(100 * seen[i], 2), largest=round(100 * best[i], 1), view=view[i], error=round(float(err[i]), 1), score=round(100 * seen[i] * min(err[i], 15), 1)))
+    for i, (p, a) in enumerate(B, 1): rows.append(dict(name=p.get("name") or " ".join(filter(None, (p.get("addr:street"), p.get("addr:housenumber")))) or "-", x=round(a.centroid.x), y=round(a.centroid.y), area=round(a.area), height=round(float(top[i])), seen=round(100 * seen[i], 2), largest=round(100 * best[i], 1), view=view[i], error=round(float(err[i]), 1), hand=(hand[i][0] if i in hand and hand[i][1] > max(5, .06 * cnt[i]) else ""), score=round(100 * seen[i] * min(err[i], 15), 1)))
     rows.sort(key=lambda r: -r["score"]); f = ROOT / "output/diagnostics/city_rank.csv"
     with open(f, "w", newline="", encoding="utf8") as o: w = csv.DictWriter(o, rows[0]); w.writeheader(); w.writerows(rows)
     print("written", f, "sum of seen", round(float(seen[1:].sum()), 1))
-    for key in ("score", "seen"):
-        print("--", key)
-        for r in sorted(rows, key=lambda r: -r[key])[:45]: print(r["name"][:34], (r["x"], r["y"]), "h", r["height"], "seen", r["seen"], r["view"], "err", r["error"])
+    old = lambda r: 850 < r["x"] < 1420 and 1420 < r["y"] < 2080                # old town and castle: own modules
+    for title, sel in (("hand-made, still more than 3 m off", [r for r in rows if r["hand"] and r["error"] > 3 and r["largest"] >= 1]), ("automatic, by share of the views", sorted([r for r in rows if not r["hand"] and not old(r) and r["largest"] >= 1.5], key=lambda r: -r["seen"] * (1 + r["error"] / 4))[:45])):
+        print("--", title, len(sel)); [print(r["name"][:36], (r["x"], r["y"]), "h", r["height"], "m2", r["area"], "seen", r["seen"], r["view"], r["largest"], "err", r["error"], r["hand"][:22]) for r in sel[:45]]
 
 
 if __name__ == "__main__": main()
