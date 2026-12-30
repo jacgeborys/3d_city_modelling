@@ -34,7 +34,7 @@ def clear_all():
         k = np.zeros(len(c), bool)
         for P, a, b, t in boxes: i = np.flatnonzero((c[:, 0] > a[0]) & (c[:, 0] < b[0]) & (c[:, 1] > a[1]) & (c[:, 1] < b[1]) & (c[:, 2] < t)); k[i[inside(P, c[i])]] = True
         return k
-    print("TOWERS5 old faces", {k: drop_faces(bpy.data.objects[k], hit) for k in ("City | walls", "City | trim", "City | detail boxes", "City | roofs", "Real | lidar roofs", "Real | roof edges", "Fix | walls", "Real | roof plant") if k in bpy.data.objects}, flush=True)
+    print("TOWERS5 old faces", {k: drop_faces(bpy.data.objects[k], hit) for k in ("City | walls", "City | trim", "City | detail boxes", "City | roofs", "Real | lidar roofs", "Real | lidar roofs cut", "Real | roof edges", "Fix | walls", "Fix | roofs", "Real | roof plant") if k in bpy.data.objects}, flush=True)
 
 
 def oval(c, a, b, yaw, n=48, p=2.6):

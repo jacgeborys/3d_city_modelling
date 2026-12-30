@@ -17,6 +17,17 @@ D = P.D; T = Transformer.from_crs(4326, 2180, always_xy=True).transform; B = Tra
 BLOCKS = {f"b_{x}_{y}": (x, y, x + 500, y + 500) for y in range(-1300, 1700, 500) for x in range(-1200, 1800, 500)}      # centre of the city, 3 x 3 km
 ZONES = {"dmowski": (775, -500, 1130, -40), "onz": (-250, -225, 325, 255)}
 TRACED = {"onz", "dmowski"}                # few road outlines in OSM: asphalt as traced from the photo (city_kerbs_data.py), straightened
+_buffer = shapely.geometry.base.BaseGeometry.buffer
+
+
+def _safe(g, *a, **k):
+    """buffer that tries again on a 2 cm grid when the geometry has slivers."""
+    try: return _buffer(g, *a, **k)
+    except shapely.errors.GEOSException:
+        h = shapely.make_valid(shapely.set_precision(shapely.make_valid(g).simplify(.03), .02)); return shapely.unary_union([_buffer(p, *a, **k) for p in getattr(h, "geoms", [h])])
+
+
+shapely.geometry.base.BaseGeometry.buffer = _safe
 TRACED |= set(BLOCKS); city_survey.PLACES.update(BLOCKS)
 HAND = [ZONES["dmowski"], ZONES["onz"], (90, 940, 400, 1260), (560, -140, 800, 130), (560, 1330, 1800, 1700), (980, 1200, 1800, 1700), (1380, 1130, 1800, 1700)]      # modelled by hand or already done: Plac Bankowy, Plac Centralny, W-Z route with the old town, Karowa
 GREEN = {"garden": "shrub", "grass": "grass", "flowerbed": "shrub", "scrub": "shrub", "shrubbery": "shrub"}
@@ -83,6 +94,7 @@ def round_(r, n=2):
 
 def chains(S):
     """Strokes (centre, direction, length) of one painted line -> smooth curve, solid or with its own dash rhythm."""
+    if not len(S): return []
     n = len(S); c, u, l = S[:, :2], S[:, 2:4], S[:, 4]; up = list(range(n))
     def find(i):
         while up[i] != i: up[i] = up[up[i]]; i = up[i]
@@ -146,7 +158,7 @@ def build(name):
     S["bare"] = rings(sheet(box, 2).difference(U([tar, build_]))); S["lawn"] = rings(sheet(box, 3).difference(U([tar, build_])))
     S.update(tar=rings(tar), island=rings(island), shrub=rings(smooth(beds["shrub"], .2)), grass=rings(smooth(beds["grass"], .2)), platform=rings(U(plat).difference(U([l.buffer(1.3) for l in tram])).intersection(bx)), track=rings(bed), tram=[np.round(np.array(l.segmentize(6).coords if hasattr(l, "segmentize") else shapely.segmentize(l, 6).coords), 2).tolist() for l in tram], cycle_path=rings(path.difference(tar).difference(bed)), cycle_cross=rings(path.intersection(xing).intersection(tar.union(bed))), bays=rings(U(bays).intersection(bx)) if bays else [])
     if name in TRACED:                                                          # measured surfaces of the survey map replace what was traced or mapped by hand
-        print("clock osm", round(time.time() - t0), flush=True); V = city_survey.surfaces(name, tar); print("clock survey", round(time.time() - t0), flush=True); tar = V["tar"].buffer(.12, quad_segs=4).buffer(-.24, quad_segs=4).buffer(.12, quad_segs=4).intersection(bx).difference(build_); tar = U([p for p in polys(tar) if p.area > 12]); lawn = U([V["grass"], beds["grass"].difference(U([V["tar"], V["paved"]]))]).difference(U([tar, build_])); beds["shrub"] = U([V["shrub"], beds["shrub"]]).difference(U([tar, build_])); beds["grass"] = lawn.difference(beds["shrub"]).intersection(bx); hard = U([beds["grass"], beds["shrub"], bed]).buffer(-.3)
+        print("clock osm", round(time.time() - t0), flush=True); V = city_survey.surfaces(name, tar); print("clock survey", round(time.time() - t0), flush=True); grid = lambda g: shapely.set_precision(g, .01); tar = grid(grid(grid(V["tar"]).buffer(.12, quad_segs=4)).buffer(-.24, quad_segs=4)).buffer(.12, quad_segs=4).intersection(bx).difference(build_); tar = U([p for p in polys(tar) if p.area > 12]); lawn = U([V["grass"], beds["grass"].difference(U([V["tar"], V["paved"]]))]).difference(U([tar, build_])); beds["shrub"] = U([V["shrub"], beds["shrub"]]).difference(U([tar, build_])); beds["grass"] = lawn.difference(beds["shrub"]).intersection(bx); hard = grid(U([grid(beds["grass"]), grid(beds["shrub"]), grid(bed)]).simplify(.02)).buffer(-.3)
         S["tar"] = rings(tar); S["lawn"] = []; S["bare"] = rings(sheet(box, 2).difference(U([tar, build_, V["paved"], V["grass"]]))); marks_, redp = city_survey.paint(name, tar); near_path = path.buffer(2.5); redp = U([p for p in polys(redp) if p.intersects(near_path)] or [shapely.Polygon()]);      # a red car is no cycle crossing
         S["cycle_cross"] = rings(U([redp, path.intersection(xing).intersection(tar.union(bed))]).intersection(tar.union(bed))); S["cycle_path"] = rings(path.difference(U([tar, bed, hard]))); S["island"] = []; dots = np.array(city_survey.poles(name) or [[1e9, 1e9]]); S["platform"] = rings(U(plat).difference(U([l.buffer(1.3) for l in tram] + [tar])).intersection(bx))
     x_ = 4; im = (cv2.resize(city_survey.sheet(name, "ortho5")[:int((box[3] - box[1]) * 20)], None, fx=.2, fy=.2, interpolation=cv2.INTER_AREA) if name in BLOCKS else P.ortho(*box, 1 / x_)).astype(np.float32); im = cv2.GaussianBlur(im, (0, 0), 1.5); m = (im[..., 0] > 1.45 * im[..., 2]) & (im[..., 1] > 1.3 * im[..., 2]) & (im[..., 0] > .93 * im[..., 1]) & (im[..., 0] > 95); m = cv2.morphologyEx(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); C_, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)      # yellow flower beds as they bloom on the April photo
@@ -204,7 +216,9 @@ def build(name):
             for a in np.arange(0, 2 * np.pi, 6. / r): t = np.linspace(a, a + 2. / r, 4); p = np.c_[cx + r * np.cos(t), cy + r * np.sin(t)]; go = lane.contains(shapely.LineString(p)); quads += ribbon(p, 0, 2., .13) if go else []; S["inferred_lines"] += int(go)
     tris = []; na = 0; kept = []; print("clock paint", round(time.time() - t0), flush=True)
     for p, c, u, ln, wd in heads:
-        q = shapely.Polygon(p).buffer(0); nr = np.array([-u[1], u[0]]); s = (p - c) @ u; v = (p - c) @ nr; m = [q.intersection(shapely.LineString([c + u * x - nr * 3, c + u * x + nr * 3])).length for x in np.linspace(-ln / 2 * .9, ln / 2 * .9, 13)]
+        q = shapely.Polygon(p).simplify(.01).buffer(0)
+        if q.area < .1: continue
+        q = q.buffer(.004, quad_segs=1); nr = np.array([-u[1], u[0]]); s = (p - c) @ u; v = (p - c) @ nr; m = [q.intersection(shapely.LineString([c + u * x - nr * 3, c + u * x + nr * 3])).length for x in np.linspace(-ln / 2 * .9, ln / 2 * .9, 13)]
         if np.sum(m[7:]) < np.sum(m[:6]): u, nr, s, v = -u, -nr, -s, -v
         tail = np.median(v[s < 0]) if (s < 0).any() else 0; hd = v[s > 0]
         if not len(hd): continue
@@ -279,11 +293,11 @@ def check(S, out, box=None, f=8):
 if __name__ == "__main__":
     if sys.argv[1] == "blocks":                                                 # blocks K N: every N-th block from K, one file each, finished ones skipped
         out = D / "streets"; out.mkdir(exist_ok=True); K, N = int(sys.argv[2]), int(sys.argv[3])
-        for n in (sys.argv[4:] or list(BLOCKS)[K::N]):
+        for n in (sys.argv[4:] or [b for b in BLOCKS if b != "b_1300_1200"][K::N]):      # that block is hand-made but for a piece of park
             f = out / f"{n}.json"
             if f.exists() and not sys.argv[4:]: continue
             try: f.write_text(json.dumps(build(n)))
-            except Exception as e: import traceback; print("FAILED", n, repr(e)[:200], traceback.format_exc().splitlines()[-3][:200], flush=True)
+            except Exception as e: import traceback; print("FAILED", n, repr(e)[:200], " | ".join(l.strip() for l in traceback.format_exc().splitlines() if "city_" in l)[-420:], flush=True)
         sys.exit(0)
     names = [a for a in sys.argv[1:] if a in ZONES] or list(ZONES); f = D / "street.json"; A = json.loads(f.read_text()) if f.exists() else {}
     for n in names: A[n] = build(n)

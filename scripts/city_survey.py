@@ -88,7 +88,7 @@ def surfaces(name, hint):
 def paint(name, tar):
     """White paint on the asphalt as polygons, and the red cycle crossings."""
     x0, y0, x1, y1 = PLACES[name]; im = sheet(name, "ortho5"); m = np.zeros(im.shape[:2], np.uint8); px = lambda r: np.round((np.array(r.coords)[:, :2] - (x0, y1)) / (PX, -PX)).astype(np.int32)
-    for p in getattr(tar.buffer(-.12), "geoms", [tar.buffer(-.12)]): cv2.fillPoly(m, [px(p.exterior), *map(px, p.interiors)], 1)
+    for p in getattr(tar.buffer(-.12), "geoms", [tar.buffer(-.12)]): p.is_empty or cv2.fillPoly(m, [px(p.exterior), *map(px, p.interiors)], 1)
     g = cv2.GaussianBlur(im.min(2), (0, 0), .8); s = cv2.resize(g, None, fx=.2, fy=.2, interpolation=cv2.INTER_AREA); b = cv2.resize(cv2.medianBlur(s, 21), (g.shape[1], g.shape[0]), interpolation=cv2.INTER_LINEAR)
     t = cv2.morphologyEx(g, cv2.MORPH_TOPHAT, np.ones((19, 19), np.uint8)).astype(np.int16); b = b.astype(np.int16); w = (t > b // 11 + 4) & (g < 2.6 * b + 45) & (g > b) & (m > 0); hot = w & (t > b // 7 + 5)      # narrow and brighter than both sides: works in sun and shade
     d = cv2.resize(((cv2.absdiff(g, b.astype(np.uint8)) > b // 4 + 6) | (im.max(2).astype(np.int16) - im.min(2) > 60)).astype(np.uint8), None, fx=.2, fy=.2, interpolation=cv2.INTER_AREA); n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(cv2.morphologyEx(d, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))); car = np.isin(lab, [i for i in range(1, n) if 60 < st[i, 4] < 1200]).astype(np.uint8); car = cv2.resize(cv2.dilate(car, np.ones((5, 5), np.uint8)), (g.shape[1], g.shape[0]), interpolation=cv2.INTER_NEAREST)
