@@ -36,7 +36,7 @@ if opt("--trim"):                                                               
     for im in bpy.data.images:
         if im.size[0] > 4096 and "sky" not in im.name: im.scale(4096, int(4096 * im.size[1] / im.size[0])); im.pack()
     bpy.ops.wm.save_mainfile(compress=False); print("TRY trimmed", gone, "largest", sorted(kept, reverse=True)[:12], round(time.time() - t0), flush=True); sys.exit(0)
-if "--plain" not in A: R.build(A[1], [S[k][:3] for k in want])
+if "--plain" not in A: import city_towers4; R.dress(R.build(A[1], [S[k][:3] for k in want])); A[1] == "onz" and city_towers4.build()
 cam = sc.camera; r = sc.render; r.resolution_x = int(opt("--size", 1200)); r.resolution_y = r.resolution_x * 9 // 16; sc.eevee.taa_render_samples = int(opt("--samples", 24)); print("TRY ready", round(time.time() - t0), flush=True)
 for k in want:
     s = time.time(); q = S[k]; cam.location = q[:3]; cam.rotation_euler = (Vector(q[3:6]) - Vector(q[:3])).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = q[6]; cam.data.clip_start = 20 if q[2] > 60 else .3

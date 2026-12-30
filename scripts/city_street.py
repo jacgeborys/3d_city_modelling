@@ -10,6 +10,7 @@ from mathutils import Vector, geometry
 from mathutils.bvhtree import BVHTree
 import city_build as C
 from city_build import D, N, material, mix, ramp, scale, simple, split, vec
+PLACE = {"dmowski": dict(trams=(((913., -266.), 40., 6), ((992., -313.), 32., 5)), shops=True, extra="rotunda"), "onz": dict(trams=(((45., -62.), 32., 5), ((-72., -22.), 32., 5)), shops=False, extra=None)}
 KERB = .12; RAW = C.ROOT / "data/raw/scans"
 
 
@@ -83,11 +84,13 @@ ORDER = ["island", "grass", "shrub", "cycle_path", "platform", "tar", "track", "
 
 class Place:
     def __init__(s, name):
-        s.S = json.loads((D / "street.json").read_text())[name]; s.box = s.S["box"]; x0, y0, x1, y1 = s.box; s.r = .1; s.stairs = []
+        s.name = name; s.S = json.loads((D / "street.json").read_text())[name]; s.box = s.S["box"]; x0, y0, x1, y1 = s.box; s.r = .1; s.stairs = []
         for ax, ay, bx, by in s.S["steps"]: a, b = np.array([ax, ay]), np.array([bx, by]); u = (b - a) / np.hypot(*(b - a)); n = np.array([-u[1], u[0]]) * 1.75; s.stairs.append((a, b, u, n));
         s.S["stair"] = [[[(p).tolist() for p in (a - n, b - n, b + n, a + n)]] for a, b, u, n in s.stairs]; h, w = int((y1 - y0) / s.r), int((x1 - x0) / s.r); s.lab = np.zeros((h, w), np.uint8)
         for i, k in enumerate(ORDER): s.lab[poly_mask(None, s.S[k], s.box, s.r)] = i + 1
-        s.heights()
+        for k, i in (("lawn", 2), ("bare", 9)): m = poly_mask(None, s.S.get(k, []), s.box, s.r); s.lab[m & (s.lab == 0)] = i
+        s.gold = poly_mask(None, s.S.get("yellow", []), s.box, s.r); s.heights()
+    def yellow(s, x, y): i = np.clip(((np.asarray(y) - s.box[1]) / s.r).astype(int), 0, s.lab.shape[0] - 1); j = np.clip(((np.asarray(x) - s.box[0]) / s.r).astype(int), 0, s.lab.shape[1] - 1); return s.gold[i, j]
     def at(s, x, y): i = np.clip(((np.asarray(y) - s.box[1]) / s.r).astype(int), 0, s.lab.shape[0] - 1); j = np.clip(((np.asarray(x) - s.box[0]) / s.r).astype(int), 0, s.lab.shape[1] - 1); return s.lab[i, j]
     def heights(s):
         """Terrain on a 1 m grid, read from the ground mesh and calmed: streets are smooth, the laser ground is not."""
@@ -133,7 +136,7 @@ def ground(P):
         r = np.asarray(r, float); q = []
         for a, b in zip(r, np.roll(r, -1, 0)): m = max(1, int(np.hypot(*(b - a)) / 5)); q += [a + (b - a) * i / m for i in range(m)]
         k = len(V); V.extend(Vector(p.tolist()) for p in q); E.extend((k + i, k + (i + 1) % len(q)) for i in range(len(q)))
-    for k in ORDER: [ring(r) for g in S[k] for r in g]
+    for k in ORDER + ["bare", "lawn"]: [ring(r) for g in S.get(k, []) for r in g]
     ring([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]); steep = np.abs(np.gradient(P.Z)[0]) + np.abs(np.gradient(P.Z)[1])
     for st, sel in ((4, False), (1, True)):
         for y in np.arange(y0 + 2, y1 - 1, st):
@@ -142,7 +145,7 @@ def ground(P):
     v, _, f, _, _, _ = geometry.delaunay_2d_cdt(V, E, [], 0, .004); v = np.array([tuple(p) for p in v]); f = np.array([q for q in f if len(q) == 3]); a, b, c = (v[f[:, i]] for i in range(3)); neg = np.cross(b - a, c - a) < 0; f[neg] = f[neg][:, ::-1]; m = v[f].mean(1); lab = P.at(*m.T); f, lab = f[lab != 8], lab[lab != 8]      # stairwells stay open
     low = np.isin(lab, (6, 7)); q = v[f].reshape(-1, 2); z = P.z(*q.T) + np.repeat(np.where(low, 0., KERB) - (lab == 3) * .03 - (lab == 2) * .02, 3); sq = -math.radians(20.6)
     slabs = scanned("Street | slabs", "PavingStones115A", 2., (.205, .199, .188), .13, .82, .5, .6, grid=.5, turn=sq)
-    mats = [slabs, slabs, scanned("Street | lawn", "Grass004", 2.2, (.070, .098, .030), .22, .95, 1., .9), scanned("Street | soil", "Grass004", 2.2, (.060, .052, .034), .2, .97, .8, .8), scanned("Street | cycle path", "Asphalt022", 2.4, (.170, .098, .080), .12, .88, .8, .9), scanned("Street | platform", "PavingStones115A", 2., (.245, .238, .225), .12, .8, .5, .5, grid=.8, turn=sq), scanned("Street | asphalt", "Asphalt022", 2.6, (.086, .086, .088), .20, .90, 1.2, 1.2, wet=.25), scanned("Street | track", "Asphalt022", 3.2, (.205, .188, .164), .14, .9, .7, .7, grid=1.5, turn=sq)]
+    mats = [slabs, slabs, scanned("Street | lawn", "Grass004", 2.2, (.070, .098, .030), .22, .95, 1., .9), scanned("Street | soil", "Grass004", 2.2, (.060, .052, .034), .2, .97, .8, .8), scanned("Street | cycle path", "Asphalt022", 2.4, (.170, .098, .080), .12, .88, .8, .9), scanned("Street | platform", "PavingStones115A", 2., (.245, .238, .225), .12, .8, .5, .5, grid=.8, turn=sq), scanned("Street | asphalt", "Asphalt022", 2.6, (.086, .086, .088), .20, .90, 1.2, 1.2, wet=.25), scanned("Street | track", "Asphalt022", 3.2, (.205, .188, .164), .14, .9, .7, .7, grid=1.5, turn=sq), slabs, scanned("Street | bare ground", "Grass004", 3.1, (.255, .212, .150), .16, .97, .6, .35)]
     ob = C.mesh("Street | ground", np.c_[q, z], np.full(len(f), 3), mats=mats, face_mat=lab); inside = lambda c, g=0.: (c[:, 0] > x0 + g) & (c[:, 0] < x1 - g) & (c[:, 1] > y0 + g) & (c[:, 1] < y1 - g); n = {}
     for k in ("City | ground", "Ground | real paint", "Ground | kerbs", "Ground | marks"):
         if k in bpy.data.objects: n[k] = drop_faces(bpy.data.objects[k], lambda c: inside(c, .5 if k == "City | ground" else 0.))
@@ -184,8 +187,8 @@ def track(P, K):
 
 
 # ---------------------------------------------------------------- furniture
-def furniture(P, K):
-    S = P.S; rng = np.random.default_rng(5); g = lambda p: float(P.top(p[0], p[1])); T = [np.asarray(l) for l in S["tram"]]; pts = np.vstack(T) if T else np.zeros((0, 2))
+def furniture(P, K, eyes=()):
+    S = {k: [q for q in v if min([math.hypot(q[0] - e[0], q[1] - e[1]) for e in eyes if e[2] < 5] or [99]) > 7.] if k in ("rack", "bollard", "bin", "advert", "bench", "stop") else v for k, v in P.S.items()}; rng = np.random.default_rng(5); g = lambda p: float(P.top(p[0], p[1])); T = [np.asarray(l) for l in S["tram"]]; pts = np.vstack(T) if T else np.zeros((0, 2))
     for x, y, a in S["lamp"]:
         z = g((x, y)); c, s = math.cos(a), math.sin(a); K.tube([(x, y, z), (x, y, z + 1.2), (x, y, z + 9.6)], (.10, .10, .055), "mast"); K.tube([(x, y, z + 9.5), (x + c * .5, y + s * .5, z + 9.95), (x + c * 1.9, y + s * 1.9, z + 10.1)], .035, "mast", 6); K.box((x + c * 2.1, y + s * 2.1, z + 10.03), (.75, .26, .10), "mast", a); K.box((x + c * 2.1, y + s * 2.1, z + 10.0), (.6, .2, .03), "lens", a)
     for x, y in S["mast"]:
@@ -259,7 +262,7 @@ def clump(leaves, seed, spread, flower=0.):
 def planting(P, eyes):
     rng = np.random.default_rng(9); x0, y0, x1, y1 = P.box; ob = []; m, put = material("Street | leaves"); c = C.attr("leaf", "Color", "INSTANCER"); x, y, z = split(N(N.node("ShaderNodeNewGeometry").outputs["Position"])); t, _ = C.rand((x * 23).floor(), (y * 23).floor(), (z * 23).floor()); leaf = put(Base_Color=scale(c, ramp(t, 0., 1., .6, 1.4)), Roughness=.7, Subsurface_Weight=0.)
     A = (x1 - x0) * (y1 - y0); p = rng.uniform((x0, y0), (x1, y1), (int(A * 2.1), 2)); l = P.at(*p.T); q = P.at(p[:, 0] + .35, p[:, 1]) + P.at(p[:, 0] - .35, p[:, 1]) + P.at(p[:, 0], p[:, 1] + .35) + P.at(p[:, 0], p[:, 1] - .35); p = p[(l == 3) & (q == 12)]; d = np.min([np.hypot(p[:, 0] - e[0], p[:, 1] - e[1]) for e in eyes], 0)
-    patch = np.sin(p[:, 0] * .21 + 1.3 * np.sin(p[:, 1] * .13)) + np.cos(p[:, 1] * .27 + np.sin(p[:, 0] * .11)); col = np.where((patch > .75)[:, None], (.36, .42, .22), np.where((patch < -.8)[:, None], (.44, .40, .30), (.27, .37, .17))) * rng.uniform(.8, 1.2, (len(p), 1)); col[(patch > .2) & (patch < .45)] = (.42, .33, .42); size = rng.uniform(.75, 1.35, (len(p), 1)) * (1, 1, 1) * np.where(patch > .75, 1.15, .85)[:, None]
+    patch = np.sin(p[:, 0] * .21 + 1.3 * np.sin(p[:, 1] * .13)) + np.cos(p[:, 1] * .27 + np.sin(p[:, 0] * .11)); col = np.where((patch > .75)[:, None], (.36, .42, .22), np.where((patch < -.8)[:, None], (.44, .40, .30), (.27, .37, .17))) * rng.uniform(.8, 1.2, (len(p), 1)); col[(patch > .2) & (patch < .45)] = (.42, .33, .42); gold = P.yellow(*p.T); col[gold] = np.array([(.70, .62, .10)]) * rng.uniform(.85, 1.1, (int(gold.sum()), 1)); size = rng.uniform(.75, 1.35, (len(p), 1)) * (1, 1, 1) * np.where(patch > .75, 1.15, .85)[:, None]
     for k, (sel, n, s) in enumerate((((d < 45), 420, .045), ((d >= 45) & (d < 130), 130, .085), (d >= 130, 46, .15))):
         if sel.any(): v, f = clump(n, k, s); C.scatter(f"Street | shrubs {k}", v, f, np.c_[p[sel], P.top(*p[sel].T) - .06], size[sel], rng.uniform(0, 6.28, sel.sum()), col[sel], leaf); ob.append(int(sel.sum()))
     near = [e for e in eyes if e[2] < 15]                                       # blades only where they can be seen
@@ -323,8 +326,8 @@ def tram(P, K, line, s0, length=32., parts=5):
 
 
 def trams(P, K):
-    """Two trams where the 2025 photo shows them; simulated trams and buses inside the place go."""
-    for (x, y), length, parts in (((913., -266.), 40., 6), ((992., -313.), 32., 5)):
+    """Trams, at Rondo Dmowskiego where the 2025 photo shows them, at Rondo ONZ put at the stops; simulated trams and buses inside the place go."""
+    for (x, y), length, parts in PLACE[P.name]["trams"]:
         best = min(P.S["tram"], key=lambda l: np.hypot(*(np.asarray(l) - (x, y)).T).min()); l = np.asarray(best); s = np.r_[0, np.cumsum(np.hypot(*np.diff(l, axis=0).T))]; c = s[np.argmin(np.hypot(*(l - (x, y)).T))]; tram(P, K, l, float(np.clip(c - length / 2, 0, max(0, s[-1] - length))), length, parts)
 
 
@@ -399,18 +402,24 @@ def poster():
 
 def build(name, eyes):
     """eyes: camera positions, for the amount of detail."""
-    P = Place(name); S = P.S; ground(P); x0, y0, x1, y1 = P.box; K = Kit(); edge(S, P, K); track(P, K); furniture(P, K); stairs(P, K); trams(P, K); globals()["GROUND"] = lambda q: float(P.top(*q)); rotunda(K); shops(P, K, eyes); M = mats(); K.mesh("Street | things", M); H = Kit(); people(P, H, eyes); H.mesh("Street | people", M)
-    flat(P, S["paint"], "Street | lines", paint_mat(), .022); flat(P, S["arrows"], "Street | arrows", paint_mat(), .024); red = scanned("Street | cycle red", "Asphalt022", 2.4, (.235, .060, .045), .12, .85, .6, .6); tri = []
+    P = Place(name); S = P.S; ground(P); x0, y0, x1, y1 = P.box; K = Kit(); edge(S, P, K); track(P, K); furniture(P, K, eyes); stairs(P, K); trams(P, K); globals()["GROUND"] = lambda q: float(P.top(*q)); PLACE[name]["extra"] and globals()[PLACE[name]["extra"]](K); PLACE[name]["shops"] and shops(P, K, eyes); M = mats(); K.mesh("Street | things", M); H = Kit(); people(P, H, eyes); H.mesh("Street | people", M)
+    flat(P, S["paint"], "Street | lines", paint_mat(), .022); flat(P, S["arrows"], "Street | arrows", paint_mat(), .024); red = scanned("Street | cycle red", "Asphalt022", 2.4, (.205, .068, .053), .12, .85, .6, .6); tri = []
     for g in S["cycle_cross"]:
         R = [[Vector((*p, 0)) for p in r] for r in g]; q = np.array([p for r in g for p in r]); tri += [q[list(t)] for t in geometry.tessellate_polygon(R)]
     if tri: flat(P, [t for t in tri], "Street | cycle crossings", red, .014)
-    planting(P, eyes); n = {}; gone = np.array(S["gone"]).reshape(-1, 2)
-    if "City | squares" in bpy.data.objects: n["old beds"] = drop_faces(bpy.data.objects["City | squares"], lambda c: (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1))
+    planting(P, eyes)
+    if "City | squares" in bpy.data.objects: print("STREET old beds", drop_faces(bpy.data.objects["City | squares"], lambda c: (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)))
+    return P
+
+
+def dress(P):
+    """After every rebuild of trees and vehicles for a new camera: drop what no longer stands there and seat the cars on the new road."""
+    S = P.S; x0, y0, x1, y1 = P.box; n = {}; gone = np.array(S["gone"]).reshape(-1, 2)
     for o in list(bpy.data.objects):
         if o.name.startswith(("City | trees", "Real | trees")) and "prototype" not in o.name and o.type == "MESH" and len(gone): n["trees"] = n.get("trees", 0) + drop_points(o, lambda c: near_any(c, gone, P))
     for o in list(bpy.data.objects):                                            # vehicles: measured cars stay, simulated trams and buses go
         if o.name.startswith("Fly |") and "prototype" not in o.name and o.type == "MESH" and ("tram" in o.name or "bus" in o.name): n[o.name] = drop_points(o, lambda c: (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1))
         elif o.name.startswith("Fly |") and "prototype" not in o.name and o.type == "MESH" and len(o.data.vertices):      # seat the cars on the new road; nobody parks on beds or tracks
             v = C_get(o.data.vertices, "co", 3); k = (v[:, 0] > x0) & (v[:, 0] < x1) & (v[:, 1] > y0) & (v[:, 1] < y1)
-            if k.any(): v[k, 2] = P.top(v[k, 0], v[k, 1]) + .01; o.data.vertices.foreach_set("co", v.ravel()); n[o.name] = drop_points(o, lambda c: (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1) & np.isin(P.at(c[:, 0], c[:, 1]), (1, 2, 3, 5, 7, 8)))
-    print("STREET vehicles dropped", n, flush=True); return P
+            if k.any(): v[k, 2] = P.top(v[k, 0], v[k, 1]) + .01; v = v.astype(np.float32); o.data.vertices.foreach_set("co", v.ravel()); n[o.name] = drop_points(o, lambda c: (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1) & np.isin(P.at(c[:, 0], c[:, 1]), (1, 2, 3, 5, 7, 8)))
+    print("STREET dropped", P.name, {k: v for k, v in n.items() if v}, flush=True)

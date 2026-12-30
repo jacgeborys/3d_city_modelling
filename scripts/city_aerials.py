@@ -20,6 +20,7 @@ SHOTS = {  # position, aim, lens
     "slaskow": ((1470, 1650, 60), (1335, 1668, -21), 34), "slaskow2": ((1290, 1545, 62), (1320, 1662, -21), 34), "generation": ((-760, -330, 95), (-872, -243, 58), 30), "mennica": ((-250, -230, 105), (-345, -28, 62), 28), "swieto": ((2620, 760, 32), (2440, 1050, 0), 28), "slasko": ((1620, 1500, 22), (1370, 1690, -24), 28), "wzbank": ((1420, 1590, 25), (1290, 1690, -20), 28), "ponia": ((2960, 40, 12), (2760, 330, -18), 28), "poniatow": ((2560, 60, 25), (2700, 300, -20), 28), "lazlow": ((3420, -1010, 6), (3540, -740, -18), 28), "br1": ((2150, -30, 60), (2330, 185, -14), 28), "br2": ((2330, -1420, 60), (2490, -1218, -18), 28), "lazienkowski": ((3130, -1010, 110), (3330, -780, -20), 28), "br4": ((-440, 2690, 70), (-262, 2855, -7), 28), "br5": ((1330, 3260, 90), (1530, 3465, -24), 28), "interchange": ((3640, -860, 140), (3860, -590, -20), 28),      # Mennica, bridges
     "p1": ((70, 395, 78), (215, 520, 20), 28), "p2": ((-245, 110, 95), (-103, 250, 36), 28), "p3": ((-1095, -65, 100), (-958, 77, 42), 28), "p4": ((-1130, -640, 150), (-910, -480, 55), 28), "p5": ((-490, -190, 140), (-341, -25, 62), 28), "p6": ((120, -450, 95), (242, -301, 28), 28), "p7": ((630, -750, 100), (761, -604, 38), 28), "p8": ((-940, 50, 90), (-809, 191, 26), 28),      # facade pilot
     "dmowski": ((870.5, -221.5, 1.75), (965, -262, 7.5), 22), "dmowski40": ((926, -446, 42), (957, -310, -2), 24),      # street-level test, city_street.py
+    "onz": ((64, -14, 1.75), (22, 80, 17), 21), "onz40": ((-82, -60, 46), (45, 45, 4), 24), "atrium": ((-222, -8, 72), (-132, 74, 26), 28), "skysawa": ((22, -8, 78), (108, 92, 28), 28),      # Rondo ONZ from the street and its two office blocks
     "rozdroze": ((2120, -1690, 120), (1850, -1440, 0), 28), "trasa": ((1540, -1520, 75), (1900, -1455, -4), 28),
     "centralny": ((820, -190, 75), (690, -30, 2), 26), "bankowy": ((330, 985, 62), (190, 1105, 2), 26), "ilmet": ((-105, 30, 62), (-18, -88, 26), 28), "gus": ((560, -2010, 105), (690, -1790, 10), 30), "northgate": ((-150, 2235, 72), (-56, 2408, 28), 28), "tradetower": ((-1235, 75, 105), (-1066, 228, 84), 26), "tradetower2": ((-890, 95, 120), (-1062, 236, 100), 26), "central": ((590, 150, 58), (636, 280, 40), 26), "arkady": ((1335, 1712, 34), (1165, 1738, -18), 30), "krasinski": ((365, 1425, 85), (262, 1535, 16), 28), "onz": ((95, -95, 120), (-8, 0, 0), 24),
     "palace": ((1080, -760, 330), (540, -90, 40), 30), "defilad": ((1030, -430, 260), (610, -90, 55), 25), "rondo": ((190, -230, 210), (10, 0, 0), 28), "saski": ((1000, 330, 250), (720, 900, 0), 30),
@@ -36,7 +37,7 @@ F.swap("City | ground", city_ground_mat.ground())
 if REAL2: import city_wz; city_wz.ground(); import city_shape, city_towers2, city_towers3, city_fix; city_shape.seat(); city_shape.bridges(); bpy.data.objects["City | lamps"].hide_render = True      # night markers, seen as floating dots by day
 city_ground_mat.marks(); city_ground_mat.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck())
 bpy.data.objects.remove(bpy.data.objects["City | beyond"])      # its far edge drew a line on the horizon; the hazy sky below the horizon does the same job
-P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); REAL2 and (city_oldtown.clear(), city_market.clear(), city_towers2.clear(), city_towers3.clear()); city_special.apply(); REAL2 and ("--nofix" in C.argv or city_fix.apply(), city_shape.seat_walls(), city_towers2.build(), city_towers3.build(), "--nozones" in C.argv or __import__("city_zones").apply(), __import__("city_squares").build()); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
+P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); REAL2 and (city_oldtown.clear(), city_market.clear(), city_towers2.clear(), city_towers3.clear()); city_special.apply(); REAL2 and ("--nofix" in C.argv or city_fix.apply(), city_shape.seat_walls(), city_towers2.build(), city_towers3.build(), "--nozones" in C.argv or __import__("city_zones").apply(), __import__("city_towers4").build(), __import__("city_squares").build()); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
 cars = F.vehicles() if "--cars" in C.argv else None
 if not cars: bpy.data.objects.remove(bpy.data.objects["City | cars"])
 one = opt("--shots", "").split(","); FILM = opt("--film", "")
@@ -44,15 +45,15 @@ if FILM: import city_film; city_film.AT = [int(i) for i in opt("--at", "").split
 if REAL2:
     import city_trees, city_cars, city_stadium
     assert one[0], "--real2 needs --shots: details follow the camera"
-    city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build(); eye = [p for p, _ in ROUTE] if FILM else [SHOTS[k][0] for k in one] if BAKE else SHOTS[one[0]][0]; plain = set(bpy.data.objects)
-    if len(one) == 1 or BAKE: city_trees.build(eye); fleets = city_cars.still(eye, film=bool(FILM))
+    city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build(); import city_street; STREETS = [] if BAKE or FILM or "--nostreet" in C.argv else [city_street.build(q, [SHOTS[k][0] for k in one]) for q in city_street.PLACE]; eye = [p for p, _ in ROUTE] if FILM else [SHOTS[k][0] for k in one] if BAKE else SHOTS[one[0]][0]; plain = set(bpy.data.objects)
+    if len(one) == 1 or BAKE: city_trees.build(eye); fleets = city_cars.still(eye, film=bool(FILM)); [city_street.dress(q) for q in STREETS]
 if "--dumpwalls" in C.argv: import city_zones; city_zones.dump()
 if "--shapecheck" in C.argv: import city_shape_check; city_shape_check.cast(); sys.exit(0)
 w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12))
 if REAL2: city_scans.sky(w, DAY[6], DAY[2])
 if (len(one) == 1 or BAKE) and one[0]: city_cull.view(*SHOTS[one[0]], path=ROUTE if FILM else [SHOTS[k][:2] for k in one] if BAKE else None)                      # a single view: leave out what it cannot see
 bpy.data.orphans_purge(do_recursive=True); F.KEYS.clear(); F.KEYS.update({0.: DAY, 1.: DAY})
-r = sc.render; r.engine = "BLENDER_EEVEE"; r.use_motion_blur = False; r.image_settings.file_format = "PNG"; r.resolution_percentage = 100; r.resolution_x = int(opt("--size", 1600)); r.resolution_y = r.resolution_x * 9 // 16
+bpy.context.preferences.system.gl_texture_limit = "CLAMP_8192"; r = sc.render; r.engine = "BLENDER_EEVEE"; r.use_motion_blur = False; r.image_settings.file_format = "PNG"; r.resolution_percentage = 100; r.resolution_x = int(opt("--size", 1600)); r.resolution_y = r.resolution_x * 9 // 16
 sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.look = "None"; e = sc.eevee; e.taa_render_samples = int(opt("--samples", 24)); e.use_raytracing = True; e.ray_tracing_options.resolution_scale = "2"; e.shadow_pool_size = opt("--shadows", "256"); e.shadow_resolution_scale = .8; e.use_shadows = True
 cam = bpy.data.objects.new("Air camera", bpy.data.cameras.new("Air camera")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_start, cam.data.clip_end = 20, 400000; cam.data.sensor_width = 36
 if "--probe" in C.argv:                                                         # what throws shadows on Marszalkowska
@@ -73,7 +74,7 @@ if BAKE:
     bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=BAKE, copy=True, compress=False, relative_remap=False); print("AIR baked", round(time.time() - t0), flush=True); sys.exit(0)
 out = C.ROOT / "output/renders"; out.mkdir(parents=True, exist_ok=True); print("AIR ready", round(time.time() - t0), flush=True)
 for k in opt("--shots", ",".join(SHOTS)).split(","):
-    if REAL2 and len(one) > 1: kept = []; plain = plain if k != one[0] else {o for o in bpy.data.objects if not o.name.startswith("City | trees")}; city_trees.build(SHOTS[k][0]); city_cars.still(SHOTS[k][0], film=False); city_cull.view(*SHOTS[k], keep=kept); bpy.data.orphans_purge(do_recursive=True)      # several cameras in one session
+    if REAL2 and len(one) > 1: kept = []; plain = plain if k != one[0] else {o for o in bpy.data.objects if not o.name.startswith("City | trees")}; city_trees.build(SHOTS[k][0]); city_cars.still(SHOTS[k][0], film=False); [city_street.dress(q) for q in STREETS]; city_cull.view(*SHOTS[k], keep=kept); bpy.data.orphans_purge(do_recursive=True)      # several cameras in one session
     s = time.time(); p, a, lens = SHOTS[k]; cam.location = p; cam.data.clip_start = 20 if p[2] > 60 else .3; cam.rotation_euler = (Vector(a) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; sc.frame_set(1); F.light(0., 3., w, sun, comp, p)
     if cars: F.pose(cars, 3.)
     for q in ("thin", "ground"): comp.nodes[q].outputs[0].default_value *= float(opt("--fog", .45))
