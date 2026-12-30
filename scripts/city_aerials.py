@@ -53,10 +53,10 @@ if REAL2:
     import city_street
     if READY and opt("--try", ""): [__import__(m).build() for m in opt("--try", "").split(",")]      # new buildings on top of a prepared city
     if not READY: city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build()
-    STREETS = [] if BAKE or FILM or "--nostreet" in C.argv else [city_street.Place(q) if READY else city_street.build(q, [v[0] for v in SHOTS.values() if v[0][2] < 90]) for q in city_street.PLACE]
+    STREETS = [] if BAKE or FILM or "--nostreet" in C.argv else [city_street.Place(q) for q in city_street.names()] if READY else city_street.build_all([v[0] for v in SHOTS.values() if v[0][2] < 90])
     if PREPARE: sc["ready"] = 1; bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=PREPARE, copy=True, compress=False, relative_remap=False); print("AIR prepared", round(time.time() - t0), flush=True); sys.exit(0)
     eye = [p for p, _ in ROUTE] if FILM else [SHOTS[k][0] for k in one] if BAKE else SHOTS[one[0]][0]; plain = set(bpy.data.objects)
-    if len(one) == 1 or BAKE: city_trees.build(eye); fleets = city_cars.still(eye, film=bool(FILM)); [city_street.dress(q) for q in STREETS]
+    if len(one) == 1 or BAKE: city_trees.build(eye); fleets = city_cars.still(eye, film=bool(FILM)); STREETS and city_street.dress_all(STREETS)
 if "--dumpwalls" in C.argv: import city_zones; city_zones.dump()
 if "--shapecheck" in C.argv: import city_shape_check; city_shape_check.cast(); sys.exit(0)
 w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12))
@@ -84,7 +84,7 @@ if BAKE:
     bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=BAKE, copy=True, compress=False, relative_remap=False); print("AIR baked", round(time.time() - t0), flush=True); sys.exit(0)
 out = C.ROOT / "output/renders"; out.mkdir(parents=True, exist_ok=True); print("AIR ready", round(time.time() - t0), flush=True)
 for k in opt("--shots", ",".join(SHOTS)).split(","):
-    if REAL2 and len(one) > 1: kept = []; plain = plain if k != one[0] else {o for o in bpy.data.objects if not o.name.startswith("City | trees")}; city_trees.build(SHOTS[k][0]); city_cars.still(SHOTS[k][0], film=False); [city_street.dress(q) for q in STREETS]; city_cull.view(*SHOTS[k], keep=kept); bpy.data.orphans_purge(do_recursive=True)      # several cameras in one session
+    if REAL2 and len(one) > 1: kept = []; plain = plain if k != one[0] else {o for o in bpy.data.objects if not o.name.startswith("City | trees")}; city_trees.build(SHOTS[k][0]); city_cars.still(SHOTS[k][0], film=False); STREETS and city_street.dress_all(STREETS); city_cull.view(*SHOTS[k], keep=kept); bpy.data.orphans_purge(do_recursive=True)      # several cameras in one session
     s = time.time(); p, a, lens = SHOTS[k]; cam.location = p; cam.data.clip_start = 20 if p[2] > 60 else .3; cam.rotation_euler = (Vector(a) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; sc.frame_set(1); F.light(0., 3., w, sun, comp, p)
     if cars: F.pose(cars, 3.)
     for q in ("thin", "ground"): comp.nodes[q].outputs[0].default_value *= float(opt("--fog", .45))

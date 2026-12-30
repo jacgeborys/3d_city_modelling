@@ -32,7 +32,7 @@ def sheet(name, k):
     if not f.exists():
         D.mkdir(exist_ok=True); u, l, fm = SRC[k]; J = [(x, y) for x in range(x0, x1, 100) for y in range(y0, y1, 100)]; O = np.full(((y1 - y0) * 20, (x1 - x0) * 20, 3), 255, np.uint8)
         get = lambda q: np.array(Image.open(io.BytesIO(ask(u, request="GetMap", layers=l, bbox=f"{q[1] + OY},{q[0] + OX},{q[1] + OY + 100},{q[0] + OX + 100}", width=2000, height=2000, format=fm).content)).convert("RGB"))
-        with ThreadPoolExecutor(6) as e:
+        with ThreadPoolExecutor(4) as e:
             for (x, y), im in zip(J, e.map(get, J)): i, j = (y1 - y - 100) * 20, (x - x0) * 20; O[i:i + 2000, j:j + 2000] = im
         Image.fromarray(O).save(f, quality=93)
     return np.array(Image.open(f).convert("RGB"))
@@ -54,7 +54,7 @@ def regions(name):
         X, Y = x0 + OX + (pts[i][0] + .5) * .1, y1 + OY - (pts[i][1] + .5) * .1; t = ask(SRC["bdot"][0], request="GetFeatureInfo", layers="bdot", query_layers="bdot", bbox=f"{Y - 1},{X - 1},{Y + 1},{X + 1}", width=41, height=41, format="image/png", info_format="application/vnd.ogc.gml", i=20, j=20).text
         return [(a_, b_) for a_, b_ in re.findall(r"<NAZWA_OBIEKTU>([^<]*)</NAZWA_OBIEKTU>.*?(?:<ETYKIETA>([^<]*)</ETYKIETA>|</ROW>)", t, re.S)]
     f = D / f"{name}_kinds10.json"; K = json.loads(f.read_text()) if f.exists() else {}; todo = [i for i in ids if str(pts[i]) not in K]
-    with ThreadPoolExecutor(6) as e:
+    with ThreadPoolExecutor(4) as e:
         for i, k in zip(todo, e.map(kind, todo)): K[str(pts[i])] = k
     f.write_text(json.dumps(K)); return L, R, ids, st, {i: K[str(pts[i])] for i in ids}
 

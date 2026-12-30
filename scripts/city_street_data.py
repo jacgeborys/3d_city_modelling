@@ -17,6 +17,8 @@ D = P.D; T = Transformer.from_crs(4326, 2180, always_xy=True).transform; B = Tra
 BLOCKS = {f"b_{x}_{y}": (x, y, x + 500, y + 500) for y in range(-1300, 1700, 500) for x in range(-1200, 1800, 500)}      # centre of the city, 3 x 3 km
 ZONES = {"dmowski": (775, -500, 1130, -40), "onz": (-250, -225, 325, 255)}
 TRACED = {"onz", "dmowski"}                # few road outlines in OSM: asphalt as traced from the photo (city_kerbs_data.py), straightened
+TRACED |= set(BLOCKS); city_survey.PLACES.update(BLOCKS)
+HAND = [ZONES["dmowski"], ZONES["onz"], (90, 940, 400, 1260), (560, -140, 800, 130), (560, 1330, 1800, 1700), (980, 1200, 1800, 1700), (1380, 1130, 1800, 1700)]      # modelled by hand or already done: Plac Bankowy, Plac Centralny, W-Z route with the old town, Karowa
 GREEN = {"garden": "shrub", "grass": "grass", "flowerbed": "shrub", "scrub": "shrub", "shrubbery": "shrub"}
 
 
@@ -53,7 +55,9 @@ RING = {"onz": (12.5, 2.5, (30.5, 34., 37.5))}       # centre of the roundabout 
 
 def traced(box):
     """Asphalt of the core ground sheet as polygons with calm edges."""
-    k = np.load(D / "core_asphalt.npz"); px, w, n = float(k["px"]), float(k["w"]), float(k["n"]); j0, j1, i0, i1 = int((box[0] - 8 - w) / px), int((box[2] + 8 - w) / px), int((n - box[3] - 8) / px), int((n - box[1] + 8) / px); m = k["m"][i0:i1, j0:j1].astype(np.float32); u = 4; m = cv2.resize(cv2.GaussianBlur(m, (0, 0), .8), None, fx=u, fy=u, interpolation=cv2.INTER_CUBIC); C_, H = cv2.findContours((m > 128).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); out = []
+    k = np.load(D / "core_asphalt.npz"); px, w, n = float(k["px"]), float(k["w"]), float(k["n"]); j0, j1, i0, i1 = int((box[0] - 8 - w) / px), int((box[2] + 8 - w) / px), int((n - box[3] - 8) / px), int((n - box[1] + 8) / px); i0, j0 = max(i0, 0), max(j0, 0); m = k["m"][i0:max(i1, 0), j0:max(j1, 0)].astype(np.float32)
+    if min(m.shape) < 9: return shapely.Polygon()
+    u = 4; m = cv2.resize(cv2.GaussianBlur(m, (0, 0), .8), None, fx=u, fy=u, interpolation=cv2.INTER_CUBIC); C_, H = cv2.findContours((m > 128).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); out = []
     f = lambda c: np.c_[w + (j0 + (c[:, 0, 0] + .5) / u) * px, n - (i0 + (c[:, 0, 1] + .5) / u) * px]
     for i, c in enumerate(C_):
         if H[0][i][3] >= 0 or len(c) < 12: continue
@@ -64,7 +68,9 @@ def traced(box):
 def sheet(box, channel):
     """Bare ground (2) or lawn (3) of the older ground map, for what OpenStreetMap leaves blank."""
     from city_ground import SHEETS, STEPS
-    w, s0, size, n = SHEETS["core"]; px = size / n; g = cv2.imdecode(np.fromfile(str(D / "ground_core2.png"), np.uint8), -1)[..., [2, 1, 0, 3]]; j0, i0 = int((box[0] - w) / px), int((s0 + size - box[3]) / px); a = g[i0:i0 + int((box[3] - box[1]) / px) + 1, j0:j0 + int((box[2] - box[0]) / px) + 1].astype(np.float32); m = (a[..., channel] > 128) & (a[..., 0] < 128) & (a[..., 1] < 132); m = cv2.resize(cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.), None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR); C_, _ = cv2.findContours((m > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    w, s0, size, n = SHEETS["core"]; px = size / n; g = cv2.imdecode(np.fromfile(str(D / "ground_core2.png"), np.uint8), -1)[..., [2, 1, 0, 3]]; j0, i0 = int((box[0] - w) / px), int((s0 + size - box[3]) / px); a = g[max(i0, 0):max(i0 + int((box[3] - box[1]) / px) + 1, 0), max(j0, 0):max(j0 + int((box[2] - box[0]) / px) + 1, 0)].astype(np.float32); i0, j0 = max(i0, 0), max(j0, 0)
+    if min(a.shape[:2]) < 9: return shapely.Polygon()
+    m = (a[..., channel] > 128) & (a[..., 0] < 128) & (a[..., 1] < 132); m = cv2.resize(cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.), None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR); C_, _ = cv2.findContours((m > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     return shapely.unary_union([shapely.Polygon(np.c_[w + (j0 + (c[:, 0, 0] + .5) / 2) * px, s0 + size - (i0 + (c[:, 0, 1] + .5) / 2) * px]).buffer(0).simplify(.4) for c in C_ if cv2.contourArea(c) * px * px / 4 > 25] or [shapely.Polygon()]).intersection(shapely.box(*box))
 
 
@@ -119,7 +125,7 @@ def arrow(kind, c, u):
 
 
 def build(name):
-    t0 = time.time(); box = ZONES[name]; bx = shapely.box(*box); O = [(g, a) for g, a in osm(box) if a.intersects(bx)]; road, isl, green, foot, cyc, plat, bays = [], [], [], [], [], [], []; S = dict(box=box); pts = {}
+    t0 = time.time(); box = ZONES.get(name) or BLOCKS[name]; bx = shapely.box(*box); holes = [h for h in HAND if name in BLOCKS and bx.intersection(shapely.box(*h)).area > 1]; bx = bx.difference(shapely.unary_union([shapely.box(*h) for h in holes])) if holes else bx; O = [(g, a if a.is_valid else a.buffer(0)) for g, a in osm(box)]; O = [(g, a) for g, a in O if not a.is_empty and a.intersects(bx)]; road, isl, green, foot, cyc, plat, bays = [], [], [], [], [], [], []; S = dict(box=box, hole=holes); pts = {}
     low = lambda g: g.get("layer", "0").startswith("-") or g.get("tunnel", "no") != "no" or g.get("location") == "underground" or g.get("level", "0").startswith("-")
     for g, a in O:
         if low(g) and "steps" not in g.get("highway", ""): continue
@@ -142,8 +148,8 @@ def build(name):
     if name in TRACED:                                                          # measured surfaces of the survey map replace what was traced or mapped by hand
         print("clock osm", round(time.time() - t0), flush=True); V = city_survey.surfaces(name, tar); print("clock survey", round(time.time() - t0), flush=True); tar = V["tar"].buffer(.12, quad_segs=4).buffer(-.24, quad_segs=4).buffer(.12, quad_segs=4).intersection(bx).difference(build_); tar = U([p for p in polys(tar) if p.area > 12]); lawn = U([V["grass"], beds["grass"].difference(U([V["tar"], V["paved"]]))]).difference(U([tar, build_])); beds["shrub"] = U([V["shrub"], beds["shrub"]]).difference(U([tar, build_])); beds["grass"] = lawn.difference(beds["shrub"]).intersection(bx); hard = U([beds["grass"], beds["shrub"], bed]).buffer(-.3)
         S["tar"] = rings(tar); S["lawn"] = []; S["bare"] = rings(sheet(box, 2).difference(U([tar, build_, V["paved"], V["grass"]]))); marks_, redp = city_survey.paint(name, tar); near_path = path.buffer(2.5); redp = U([p for p in polys(redp) if p.intersects(near_path)] or [shapely.Polygon()]);      # a red car is no cycle crossing
-        S["cycle_cross"] = rings(U([redp, path.intersection(xing).intersection(tar.union(bed))]).intersection(tar.union(bed))); S["cycle_path"] = rings(path.difference(U([tar, bed, hard]))); S["island"] = []; dots = np.array(city_survey.poles(name)); S["platform"] = rings(U(plat).difference(U([l.buffer(1.3) for l in tram] + [tar])).intersection(bx))
-    x_ = 4; im = P.ortho(*box, 1 / x_).astype(np.float32); im = cv2.GaussianBlur(im, (0, 0), 1.5); m = (im[..., 0] > 1.45 * im[..., 2]) & (im[..., 1] > 1.3 * im[..., 2]) & (im[..., 0] > .93 * im[..., 1]) & (im[..., 0] > 95); m = cv2.morphologyEx(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); C_, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)      # yellow flower beds as they bloom on the April photo
+        S["cycle_cross"] = rings(U([redp, path.intersection(xing).intersection(tar.union(bed))]).intersection(tar.union(bed))); S["cycle_path"] = rings(path.difference(U([tar, bed, hard]))); S["island"] = []; dots = np.array(city_survey.poles(name) or [[1e9, 1e9]]); S["platform"] = rings(U(plat).difference(U([l.buffer(1.3) for l in tram] + [tar])).intersection(bx))
+    x_ = 4; im = (cv2.resize(city_survey.sheet(name, "ortho5")[:int((box[3] - box[1]) * 20)], None, fx=.2, fy=.2, interpolation=cv2.INTER_AREA) if name in BLOCKS else P.ortho(*box, 1 / x_)).astype(np.float32); im = cv2.GaussianBlur(im, (0, 0), 1.5); m = (im[..., 0] > 1.45 * im[..., 2]) & (im[..., 1] > 1.3 * im[..., 2]) & (im[..., 0] > .93 * im[..., 1]) & (im[..., 0] > 95); m = cv2.morphologyEx(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); C_, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)      # yellow flower beds as they bloom on the April photo
     y_ = [shapely.Polygon(np.c_[box[0] + (c[:, 0, 0] + .5) / x_, box[3] - (c[:, 0, 1] + .5) / x_]).buffer(.15).simplify(.12) for c in C_ if cv2.contourArea(c) > 24]; yel = U(y_ or [shapely.Point(0, 0)]).intersection(U([beds["shrub"], beds["grass"]])); S["yellow"] = rings(yel); beds["shrub"] = beds["shrub"].union(yel).buffer(0); beds["grass"] = beds["grass"].difference(yel); S["shrub"] = rings(smooth(beds["shrub"], .1)); S["grass"] = rings(smooth(beds["grass"], .1))
     # crossings: zebra bars parallel to the traffic, across the mapped footway
     zebra, strokes, grp = [], [], []; cross = [a for g, a in O if g.get("footway") == "crossing" and g.get("crossing") != "unmarked" and g.get("crossing:markings") != "no" and not low(g)]
@@ -249,7 +255,7 @@ def build(name):
     q = np.load(D / "trees_v2.npz"); e = np.load(D / "trees_extra.npy"); A = np.vstack([q["xyz"][:, :2], e[:, :2]]); A = A[(A[:, 0] > box[0]) & (A[:, 0] < box[2]) & (A[:, 1] > box[1]) & (A[:, 1] < box[3])]; m = np.mgrid[-2:2.1:.5, -2:2.1:.5].reshape(2, -1); top = [np.nanpercentile(np.array(H.surface(x + m[0], y + m[1]), float), 80) for x, y in A]; S["gone"] = A[np.array(top) < 1.6].tolist()
     print("clock trees", round(time.time() - t0), flush=True)
     # people: on paving, denser near stops and stairs (inferred)
-    rng = np.random.default_rng(12); free = bx.difference(U([tar, beds["shrub"], beds["grass"], build_, bed, path])); hot = np.array([p for p in S["stop"]] + [[*s[2:], 0] for s in S["steps"]] + [[*np.mean(r[0], 0), 0] for r in S["platform"]])[:, :2]; Pp = []
+    rng = np.random.default_rng(12); free = bx.difference(U([tar, beds["shrub"], beds["grass"], build_, bed, path])); hot = np.array([[*box[:2], 0]] + [p for p in S["stop"]] + [[*s[2:], 0] for s in S["steps"]] + [[*np.mean(r[0], 0), 0] for r in S["platform"]])[:, :2]; Pp = []
     c = rng.uniform(box[:2], box[2:], (9000, 2)); d = np.sqrt(((c[:, None] - hot[None]) ** 2).sum(2)).min(1); c = c[rng.random(len(c)) < .05 + .55 * np.exp(-d / 14)]; free = free.buffer(-.4); shapely.prepare(free); c = c[shapely.contains_xy(free, *c.T)][:520] if hasattr(shapely, "contains_xy") else c
     for a in cross:
         k = np.array(a.coords); L = a.length; u = (k[-1] - k[0]) / np.hypot(*(k[-1] - k[0]))
@@ -271,6 +277,14 @@ def check(S, out, box=None, f=8):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "blocks":                                                 # blocks K N: every N-th block from K, one file each, finished ones skipped
+        out = D / "streets"; out.mkdir(exist_ok=True); K, N = int(sys.argv[2]), int(sys.argv[3])
+        for n in (sys.argv[4:] or list(BLOCKS)[K::N]):
+            f = out / f"{n}.json"
+            if f.exists() and not sys.argv[4:]: continue
+            try: f.write_text(json.dumps(build(n)))
+            except Exception as e: import traceback; print("FAILED", n, repr(e)[:200], traceback.format_exc().splitlines()[-3][:200], flush=True)
+        sys.exit(0)
     names = [a for a in sys.argv[1:] if a in ZONES] or list(ZONES); f = D / "street.json"; A = json.loads(f.read_text()) if f.exists() else {}
     for n in names: A[n] = build(n)
     f.write_text(json.dumps(A)); jpg = [a for a in sys.argv[1:] if a.endswith(".jpg")]
