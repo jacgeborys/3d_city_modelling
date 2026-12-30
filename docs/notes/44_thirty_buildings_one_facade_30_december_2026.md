@@ -1,6 +1,6 @@
-# Thirty-one buildings from one general facade (30 December 2026)
+# Thirty-two buildings from one general facade (30 December 2026)
 
-Done from the list in note 43: all 21 judged buildings, the six suggested landmarks (Hala Mirowska, Filharmonia, Hotel Polonia, Hotel Warszawa, Sejm, University Library) and four found on the way (Hala Gwardii, Walicow 11, Generation Park X, Zelazna 54).
+Done from the list in note 43: all 21 judged buildings, the six suggested landmarks (Hala Mirowska, Filharmonia, Hotel Polonia, Hotel Warszawa, Sejm, University Library) and four found on the way (Hala Gwardii, Walicow 11, Generation Park X, Zelazna 54) and Moniuszki 1A (user: the tower stands turned about 45 degrees; LiDAR gives 41 against its base; OSM only has the union outline).
 
 - `city_towers8_data.py` (27 s): OSM outline -> nested roof levels from the 0.5 m LiDAR, roof equipment as measured boxes, pitched roofs, curved skins (Zlote Tarasy glass, Library garden). `TOPS` picks the levels by hand where the automatic choice splits too finely. Output `data/work/city/towers8.json`.
 - `city_towers8.py`: one `face()` for every wall: glass set back behind piers and bands. `STYLE` holds colours, storey, bay, window size, fins, balconies, cornices read from the obliques by eye; `PICK` gives another style to single sides or levels.

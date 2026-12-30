@@ -1,4 +1,4 @@
-"""Ninth batch (Blender, in memory; city_aerials.py --real2 after city_towers7): 31 buildings from one general facade and a table of styles.
+"""Ninth batch (Blender, in memory; city_aerials.py --real2 after city_towers7): 32 buildings from one general facade and a table of styles.
 
 build()  every site of data/work/city/towers8.json (city_towers8_data.py)
 A facade is a sheet of glass set back behind a grid of piers and bands, so every window has real depth: curtain walls, window strips, stone grids and punched walls differ only in numbers.
@@ -41,6 +41,7 @@ STYLE = dict(
     grzyb43=S((.080, .083, .085), DARK, 3.1, 2.6, 1.75, .25, 2.65, .28, fin=((.46, .465, .45), .22, .16), balcony=((.30, .30, .29), .35), base=(3.6, SHOP)),
     walicow11=S((.085, .088, .09), DARK, 3.1, 2.9, 2.05, .25, 2.65, .28, fin=((.46, .465, .45), .34, .2), balcony=((.30, .30, .29), .25), base=(3.6, SHOP)), genx=S((.215, .215, .21), DARK, 3.65, 3.0, 2.45, .55, 3.2, .32, key="metal8", base=(4.6, SHOP)),
     zelazna54=S((.43, .425, .405), DARK, 3.05, 2.9, 1.9, .3, 2.55, .24, accent=((.17, .165, .16), .35), balcony=((.24, .245, .25), .4), base=(3.8, SHOP)),      # built after the obliques of 2022: facade inferred
+    moniuszki=S((.020, .060, .125), (.018, .046, .078), 3.65, 1.5, 1.42, .75, 3.6, .08, fin=((.03, .09, .17), .06, .08), key="metal8", vary=.5), moniuszki_base=S((.27, .25, .22), DARK, 3.5, 2.3, 1.25, .9, 2.6, .25, base=(4.4, SHOP)),
     tulip=S((.44, .45, .44), (.030, .050, .052), 3.15, 2.2, 2.08, .75, 3.05, .28, base=(4.4, SHOP)),
     sliska=S((.56, .56, .53), DARK, 2.8, 2.95, 2.1, .95, 2.3, .15), sliska_w=S((.44, .47, .50), DARK, 2.8, 1.9, 1.55, .95, 2.3, .15),
     westin=S((.33, .30, .265), (.050, .072, .068), 3.35, 2.15, 1.5, .85, 2.35, .22, accent=((.16, .22, .20), .0), base=(5., SHOP), top=1.5), westin_low=S((.31, .285, .25), DARK, 5.2, 5., 2.4, 1., 3.2, .25),
@@ -150,14 +151,14 @@ def site(k, q, pick=None, only=None):
     return s, K, mats
 
 
-def done(k, s, K, mats, q, more=.9): s.finish(); K.mesh("LM | B8 " + k + " roof", mats); [T5.SITES.append((grow(rings(p)[0], more), 135)) for p in q["levels"][0]["polys"]]
+def done(k, s, K, mats, q, more=.9): s.finish(); K.mesh("LM | B8 " + k + " roof", mats); [T5.SITES.append((grow(rings(p)[0], more), 135)) for i in q.get("clear", (0,)) for p in q["levels"][i]["polys"]]
 
 
 def side(o): return "ENWS"[int(round(math.degrees(math.atan2(o[1], o[0])) / 90)) % 4]
 
 
 PICK = dict(
-    plater=lambda i, m, o, h: None, wisepoint=lambda i, m, o, h: "wisepoint_top" if i == 2 else "wisepoint_pale" if i == 0 and side(o) in "W" else None, mennicaw=lambda i, m, o, h: None, wronia=lambda i, m, o, h: "wronia_low" if i == 0 else "wronia_net" if side(o) in "S" else None,
+    plater=lambda i, m, o, h: None, moniuszki=lambda i, m, o, h: "moniuszki_base" if i == 0 else None, wisepoint=lambda i, m, o, h: "wisepoint_top" if i == 2 else "wisepoint_pale" if i == 0 and side(o) in "W" else None, mennicaw=lambda i, m, o, h: None, wronia=lambda i, m, o, h: "wronia_low" if i == 0 else "wronia_net" if side(o) in "S" else None,
     prime=lambda i, m, o, h: "prime_top" if i == 2 else None, oxygen=lambda i, m, o, h: "oxygen_court" if h else None, sliska=lambda i, m, o, h: "sliska_w" if side(o) == "W" else None, westin=lambda i, m, o, h: "westin_low" if i == 0 and side(o) in "SW" else None,
     marsz124=lambda i, m, o, h: "marsz124_top" if i in (2, 3) and h == 0 and side(o) in "WN" else "marsz124_dark" if h == 0 and side(o) in "W" and i < 2 else "marsz124_brick" if h == 0 and side(o) == "S" and m[0] < 795 and i < 3 else None, osnos=lambda i, m, o, h: None if o[0] > .2 and m[0] > -75 else "osnos_back",
     jp18=lambda i, m, o, h: "jp18_ad" if side(o) == "N" and m[1] > 95 else "jp18_w" if side(o) == "W" else None, pereca=lambda i, m, o, h: "pereca_blank" if i == 0 and side(o) == "E" else None, kred2=lambda i, m, o, h: None if side(o) in "ES" else "kred2_back", zacheta=lambda i, m, o, h: "zacheta_blind" if side(o) in "W" else None,
@@ -170,6 +171,13 @@ def net(s, w, z0, z1, c, step=3.8, r=.22):
     n = int(round(w.w / step)); X = np.linspace(0, w.w, n + 1); Z = np.linspace(z0, z1, int(round((z1 - z0) / step)) + 1)
     for u in (0, 1):
         i, j = [v.ravel() for v in np.meshgrid(np.arange(n), np.arange(len(Z) - 1))]; s.beam("wall8", w.at(X[i + u], Z[j], .35), w.at(X[i + 1 - u], Z[j + 1], .35), r, tone=(*c, 1))
+
+
+def moniuszki():
+    """Moniuszki 1A: square glass tower turned 41 degrees against the street, on a stone base parallel to it (LiDAR; the OSM outline is the union of both)."""
+    o, u, v = np.array([962.5, 241.]), np.array([.9325, -.3612]), np.array([-.3612, -.9325]); at = lambda P: [(o + u * a + v * b).round(2).tolist() for a, b in P]; base = [(950.4, 231.8), (959.5, 211.2), (986.8, 222.4), (977.6, 243.5)]
+    whole = at([(0, 0), (0, 26.4), (18., 26.4), (18., 22.3), (22.4, 22.3), (22.4, 18.2), (25.4, 18.2), (25.4, 0)]); top = at([(0, 3.8), (0, 26.4), (18., 26.4), (18., 22.3), (22.4, 22.3), (22.4, 18.2), (25.4, 18.2), (25.4, 0), (9.5, 0), (9.5, 3.8)]); yaw = math.atan2(u[1], u[0]); box = lambda a, b, l, w, h: [*(o + u * a + v * b), l, w, yaw, 74.4, h]
+    return dict(ground=-.74, angle=0, near=[], roofs=[], clear=(0, 1), levels=[dict(z=28., below=0., polys=[[base]]), dict(z=66.5, below=-2., polys=[[whole]]), dict(z=74.4, below=66.5, polys=[[top]])], plant=[box(5., 14., 2.6, 12., 76.4), box(16., 8., 9., 5., 77.2), box(14., 18., 4., 3., 76.), box(21., 13., 2.4, 7., 76.2)])
 
 
 def buttress(K, q):
@@ -258,6 +266,9 @@ def extra(k, q, s, K, m):
     if k == "wronia": [net(s, w, g + 26.4, g + 55., (.60, .61, .60)) for w in walls(rings(lv[1]["polys"][0])[0]) if side(w.at(w.w / 2, 0., 1.).ravel()[:2] - w.at(w.w / 2, 0.).ravel()[:2]) == "S" and w.w > 12]; [bar(s, "wall8", w, 0, w.w, g + 25.2, g + 27., 0., .5, (.60, .60, .58)) for w in walls(rings(lv[0]["polys"][0])[0])]
     if k == "plater":                                                           # rust-coloured lower storeys on the two street fronts
         for w in walls(rings(lv[0]["polys"][0])[0]): o = side(w.at(w.w / 2, 0., 1.).ravel()[:2] - w.at(w.w / 2, 0.).ravel()[:2]); o in "SE" and w.w > 10 and [bar(s, "metal8", w, 0, w.w, g + 4.2 + 3.6 * n - .4, g + 4.2 + 3.6 * n + .75, 0., .26, (.36, .135, .055)) for n in range(3)]
+    if k == "moniuszki":
+        blue = (.012, .115, .33)
+        for i, z in ((0, 28.), (1, 66.5), (2, 74.4)): [bar(s, "metal8", w, 0, w.w, g + z + .2, g + z + (2.3 if i == 2 else 1.1), -.5, .12, blue) for w in walls(rings(lv[i]["polys"][0])[0]) if i != 1 or w.at(w.w / 2, 0.).ravel()[1] > 236.5]
     if k == "osnos": buttress(K, q); m["steel"] = simple("B8 | steel white", (.60, .62, .62), .5, .2)
     if k == "westin": westin_drum(K, g); m.update(drum=L["mat"]("vglass"), steel=simple("B8 | steel teal", (.12, .22, .21), .5, .3))
     if k == "zacheta":
@@ -266,7 +277,7 @@ def extra(k, q, s, K, m):
 
 
 def build(only=""):
-    J = json.loads((D / "towers8.json").read_text()); L["MATS"].update({m.name[5:]: m for m in bpy.data.materials if m.name.startswith("LM | ") and "." not in m.name[-4:]}); T5.SITES.clear(); keep = [k for k in only.split("+") if k] or list(J)
+    J = json.loads((D / "towers8.json").read_text()); J["moniuszki"] = moniuszki(); L["MATS"].update({m.name[5:]: m for m in bpy.data.materials if m.name.startswith("LM | ") and "." not in m.name[-4:]}); T5.SITES.clear(); keep = [k for k in only.split("+") if k] or list(J)
     for o in [o for o in bpy.data.objects if o.name.startswith("LM | B8 ") and any(o.name[8:].split(" roof")[0] == k for k in keep)]: bpy.data.objects.remove(o)
     for k in keep:
         if k == "gwardii": mirowska(J[k], k); continue

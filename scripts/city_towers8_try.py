@@ -11,7 +11,7 @@ from mathutils import Vector
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 import city_towers8 as T, city_scans
 from city_build import D
-J = json.loads((D / "towers8.json").read_text()); names = A[1].split("+") if len(A) > 1 else list(J); T.build("+".join(names)); city_scans.skyglass()
+J = json.loads((D / "towers8.json").read_text()); J["moniuszki"] = T.moniuszki(); names = A[1].split("+") if len(A) > 1 else list(J); T.build("+".join(names)); city_scans.skyglass()
 sc = bpy.context.scene; sc.render.engine = "BLENDER_EEVEE"; sc.render.resolution_x, sc.render.resolution_y = 460, 400; sc.eevee.taa_render_samples = 12; sc.view_settings.view_transform = "AgX"; sc.view_settings.exposure = .3
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.50, .62, .80, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .9
 l = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); l.data.energy = 4.; l.rotation_euler = (math.radians(48), 0, math.radians(-35)); sc.collection.objects.link(l); c = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); c.data.lens = 50; c.data.clip_end = 3000; sc.collection.objects.link(c); sc.camera = c
