@@ -26,4 +26,14 @@ Inferred: ornament and window counts of the Bristol, figures on the viaduct pier
 - Not modelled by hand yet: Hala Mirowska, Zacheta, Filharmonia, Hotel Polonia, Hotel Warszawa (ours is 29 m, the real one 66 m), Sejm, University Library.
 
 ## Glass
-`city_scans.skyglass()`: tints were read from aerial photos, where glass mirrors dark streets, so towers looked black from the pavement. The tint now turns paler as the mirrored ray rises above the horizon. Strength is inferred; ground photos of about ten towers would settle it.
+`city_scans.skyglass()`: tints were read from aerial photos, where glass mirrors dark streets, so towers looked black from the pavement. The tint now turns paler as the mirrored ray rises above the horizon. Strength comes from street photos: median brightness of the glass divided by that of the sky beside it (rough, the mirrored part of the sky is another one). Mennica and Rondo 1 get a pale tint, all other glass a darker one. The photos were only measured, they are not in the project:
+
+| Photo (Wikimedia Commons) | Author, licence | Glass / sky |
+|---|---|---|
+| [Warszawa - Wieża mBank - 22.09.2026 15-25-03.jpg](https://commons.wikimedia.org/wiki/File:Warszawa_-_Wie%C5%BCa_mBank_-_22.09.2026_15-25-03.jpg) | Zwiadowca21, CC BY 4.0 | 1.07 |
+| [Biurowiec Rondo 1 w Warszawie 2022a.jpg](https://commons.wikimedia.org/wiki/File:Biurowiec_Rondo_1_w_Warszawie_2022a.jpg) | Adrian Grycuk, CC BY-SA 3.0 pl | .79 |
+| [Skysawa, Warsaw, March 2025.jpg](https://commons.wikimedia.org/wiki/File:Skysawa,_Warsaw,_March_2025.jpg) | Wistula, CC BY-SA 4.0 | .44 |
+| [Ulica twarda skysawa.jpg](https://commons.wikimedia.org/wiki/File:Ulica_twarda_skysawa.jpg) | Panek, CC BY-SA 4.0 | .20, overcast |
+| [PZU Park Rondo Daszynskiego 4.jpg](https://commons.wikimedia.org/wiki/File:PZU_Park_Rondo_Daszynskiego_4.jpg) | Biniek981, CC BY-SA 4.0 | .21 |
+| [PZU Park Rondo Daszynskiego 4 (cropped).jpg](https://commons.wikimedia.org/wiki/File:PZU_Park_Rondo_Daszynskiego_4_(cropped).jpg) | Biniek981, CC BY-SA 4.0 | .26 |
+| [2025 Warszawa Varso Tower, 1.jpg](https://commons.wikimedia.org/wiki/File:2025_Warszawa_Varso_Tower,_1.jpg) | Cybularny, CC0 | .33 |

@@ -52,14 +52,19 @@ def glass():
 
 
 def skyglass():
-    """Glass tints were read from aerial photos, where walls mirror dark streets. A wall seen from below mirrors the sky: the tint turns paler as the mirrored ray rises above the horizon (strength inferred, no ground photos yet)."""
-    n = 0
+    """Glass tints were read from aerial photos, where walls mirror dark streets. A wall seen from below mirrors the sky: the tint turns paler as the mirrored ray rises above the horizon.
+    Strength from street photos on Wikimedia Commons (note 42): glass has .2-.45 of the brightness of the sky beside it, Mennica and Rondo 1 .8-1.1."""
+    n = 0; LIFT = lambda name: (.50, .54, .56) if "mennica" in name or name.startswith(("R1", "City | Rondo")) else (.24, .28, .315)
+    for m in bpy.data.materials:                                                # a city prepared before with another strength
+        if m.get("skyglass"):
+            for q in m.node_tree.nodes:
+                if q.type == "VECT_MATH" and q.operation == "ADD" and max(abs(a - b) for a, b in zip(q.inputs[1].default_value, (.42, .465, .50))) < 1e-4: q.inputs[1].default_value = LIFT(m.name); n += 1
     for m in bpy.data.materials:
         if m.get("skyglass") or not m.use_nodes or not m.name.startswith(("LM | g:", "LM | pane", "LM | winpane", "LM | vglass", "LM | hall", "LM | dcglass", "R1 | coated", "R1 lifts | glazing", "Q22 | September | Solar glass", "Q22 | September | Backpainted", "City | Rondo glass", "R1 | unresolved glass", "Unverified glass")): continue
         t = N.tree = m.node_tree; g = N.node("ShaderNodeNewGeometry"); up = ramp(split(N(g.outputs["Incoming"]))[2] * -1, -.10, .12, 0., 1.)      # height of the ray mirrored by an upright wall
         for b in [q for q in t.nodes if q.type == "BSDF_PRINCIPLED"]:
             c, e = b.inputs["Base Color"], b.inputs["Metallic"]; old = N(c.links[0].from_socket) if c.is_linked else vec(*c.default_value[:3]); me = N(e.links[0].from_socket) if e.is_linked else None; v = e.default_value
-            t.links.new(mix(up, old, C.addc(scale(old, .40), vec(.42, .465, .50))).s, c); t.links.new(((me * (1 - up) + up * .92) if me else (1 - up) * v + up * .92).s, e)
+            t.links.new(mix(up, old, C.addc(scale(old, .40), LIFT(m.name))).s, c); t.links.new(((me * (1 - up) + up * .92) if me else (1 - up) * v + up * .92).s, e)
         m["skyglass"] = 1; n += 1
     print("GLASS sky tint", n, sum(m.name.startswith("LM | g:") for m in bpy.data.materials), flush=True)
 
