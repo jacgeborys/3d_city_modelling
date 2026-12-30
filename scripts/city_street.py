@@ -94,10 +94,11 @@ class Place:
     def at(s, x, y): i = np.clip(((np.asarray(y) - s.box[1]) / s.r).astype(int), 0, s.lab.shape[0] - 1); j = np.clip(((np.asarray(x) - s.box[0]) / s.r).astype(int), 0, s.lab.shape[1] - 1); return s.lab[i, j]
     def heights(s):
         """Terrain on a 1 m grid, read from the ground mesh and calmed: streets are smooth, the laser ground is not."""
-        o = bpy.data.objects["City | ground"]; me = o.data; v = C_get(me.vertices, "co", 3); x0, y0, x1, y1 = s.box; me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t); t = t.reshape(-1, 3); c = v[t].mean(1); t = t[(c[:, 0] > x0 - 40) & (c[:, 0] < x1 + 40) & (c[:, 1] > y0 - 40) & (c[:, 1] < y1 + 40)]
+        x0, y0, x1, y1 = s.box; done = bpy.context.scene.get("ready"); L = [q for q in bpy.data.objects if q.name.startswith("Street | ground") and abs(np.mean([v[0] for v in q.bound_box]) - (x0 + x1) / 2) < 60] if done else []; o = L[0] if L else bpy.data.objects["City | ground"]; me = o.data; v = C_get(me.vertices, "co", 3); me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t); t = t.reshape(-1, 3); c = v[t].mean(1); t = t[(c[:, 0] > x0 - 40) & (c[:, 0] < x1 + 40) & (c[:, 1] > y0 - 40) & (c[:, 1] < y1 + 40)]
         used, i = np.unique(t, return_inverse=True); tree = BVHTree.FromPolygons(v[used].tolist(), i.reshape(-1, 3).tolist()); s.gx, s.gy = np.arange(x0 - 4, x1 + 5), np.arange(y0 - 4, y1 + 5); Z = np.full((len(s.gy), len(s.gx)), np.nan); d = Vector((0, 0, -1))
         for a, y in enumerate(s.gy):
             for b, x in enumerate(s.gx): h = tree.ray_cast(Vector((x + .01, y + .01, 300)), d)[0]; Z[a, b] = h.z if h else np.nan
+        if L: X, Y = np.meshgrid(s.gx, s.gy); Z -= .03 + np.where(np.isin(s.at(X, Y), (6, 7)), 0., KERB)      # a prepared city: heights back from the finished street
         Z = np.where(np.isnan(Z), np.nanmedian(Z), Z); k = 3; P = np.pad(Z, k, "edge"); W = np.lib.stride_tricks.sliding_window_view(P, (2 * k + 1,) * 2).reshape(*Z.shape, -1); M = np.median(W, 2)
         for _ in range(6): P = np.pad(M, 1, "edge"); M = (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:] + 2 * M) / 6
         s.Z = M; s.raw = Z; print("STREET ground", Z.shape, "smoothing moved it by", np.round(np.percentile(abs(M - Z), [50, 95, 99]), 2), flush=True)
