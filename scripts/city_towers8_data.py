@@ -17,7 +17,7 @@ from city_karowa_data import roof
 # name: point inside each outline that belongs to it
 SITES = dict(plater=[(-462, -74)], wisepoint=[(-69, 103)], cmarsz=[(771, 211)], mennicaw=[(-390, -32)], wronia=[(-855, -113)], prime=[(-962, 79)], oxygen=[(-932, 165)], grzyb43=[(-433, 112)], tulip=[(-572, 64)], sliska=[(111, -90)],
              tarasy=[(304, -322)], zacheta=[(893, 718)], westin=[(-113, 250)], marsz124=[(818, 141)], osnos=[(-70, 28)], ciepla=[(-82, 55)], jp18=[(45, 84)], marsz136=[(742, 307)], pereca=[(-238, 45)], kred2=[(859, 610)], kred4=[(829, 598)],
-             mirowska=[(-67, 640)], filharmonia=[(894, 174)], polonia=[(853, -418)], warszawa=[(963, 313)], sejm=[(2088, -784)], gwardii=[(76, 680)], walicow11=[(-382, 108)], genx=[(-834, -204)], buw=[(1810, 1118)])
+             mirowska=[(-67, 640)], filharmonia=[(894, 174)], polonia=[(853, -418)], warszawa=[(963, 313)], sejm=[(2088, -784)], gwardii=[(76, 680)], walicow11=[(-382, 108)], genx=[(-834, -204)], zelazna54=[(-439, 78)], buw=[(1810, 1118)])
 
 # roof heights to keep, where the automatic choice splits a building too finely
 TOPS = dict(plater=(24.6, 31.9, 35.6, 39.7, 43.4), wisepoint=(19.2, 54.9, 61.4), cmarsz=(10.2, 17.8, 40.7), mennicaw=(28.6, 42.6), wronia=(26.2, 55., 58.1), prime=(29.5, 82.5, 92.2), oxygen=(27.2, 30.1), grzyb43=(4.1, 18.4, 32., 37., 43.7, 49.7), tulip=(17.7, 54.2, 93.6),

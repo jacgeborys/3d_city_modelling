@@ -1,9 +1,9 @@
-"""Ninth batch (Blender, in memory; city_aerials.py --real2 after city_towers7): 30 buildings from one general facade and a table of styles.
+"""Ninth batch (Blender, in memory; city_aerials.py --real2 after city_towers7): 31 buildings from one general facade and a table of styles.
 
 build()  every site of data/work/city/towers8.json (city_towers8_data.py)
 A facade is a sheet of glass set back behind a grid of piers and bands, so every window has real depth: curtain walls, window strips, stone grids and punched walls differ only in numbers.
 Measured: outlines (OSM), height levels, roof equipment, curved and conical roofs (LiDAR 2025). Read from the obliques by eye: type, colours, storey and bay of each side.
-Inferred: exact window counts, ornament, ground floors; Sejm and University Library facades (no obliques there: general knowledge, roof colours of the Library from the 2025 orthophoto).
+Inferred: exact window counts, ornament, ground floors; the whole facade of Zelazna 54 (built after the photos); Sejm and University Library facades (no obliques there: general knowledge, roof colours of the Library from the 2025 orthophoto).
 """
 import json, math
 import bpy
@@ -40,6 +40,7 @@ STYLE = dict(
     oxygen=S((.40, .42, .42), DARK, 2.95, 2.9, 2.55, 1.0, 2.35, .16, base=(3.4, SHOP), accent=((.27, .29, .30), .25)), oxygen_court=S((.42, .38, .31), DARK, 2.95, 3.4, 2.4, .3, 2.45, .30, balcony=((.48, .45, .39), .8)),
     grzyb43=S((.080, .083, .085), DARK, 3.1, 2.6, 1.75, .25, 2.65, .28, fin=((.46, .465, .45), .22, .16), balcony=((.30, .30, .29), .35), base=(3.6, SHOP)),
     walicow11=S((.085, .088, .09), DARK, 3.1, 2.9, 2.05, .25, 2.65, .28, fin=((.46, .465, .45), .34, .2), balcony=((.30, .30, .29), .25), base=(3.6, SHOP)), genx=S((.215, .215, .21), DARK, 3.65, 3.0, 2.45, .55, 3.2, .32, key="metal8", base=(4.6, SHOP)),
+    zelazna54=S((.43, .425, .405), DARK, 3.05, 2.9, 1.9, .3, 2.55, .24, accent=((.17, .165, .16), .35), balcony=((.24, .245, .25), .4), base=(3.8, SHOP)),      # built after the obliques of 2022: facade inferred
     tulip=S((.44, .45, .44), (.030, .050, .052), 3.15, 2.2, 2.08, .75, 3.05, .28, base=(4.4, SHOP)),
     sliska=S((.56, .56, .53), DARK, 2.8, 2.95, 2.1, .95, 2.3, .15), sliska_w=S((.44, .47, .50), DARK, 2.8, 1.9, 1.55, .95, 2.3, .15),
     westin=S((.33, .30, .265), (.050, .072, .068), 3.35, 2.15, 1.5, .85, 2.35, .22, accent=((.16, .22, .20), .0), base=(5., SHOP), top=1.5), westin_low=S((.31, .285, .25), DARK, 5.2, 5., 2.4, 1., 3.2, .25),

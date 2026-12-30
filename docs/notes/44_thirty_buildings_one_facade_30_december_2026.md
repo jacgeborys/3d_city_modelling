@@ -1,6 +1,6 @@
-# Thirty buildings from one general facade (30 December 2026)
+# Thirty-one buildings from one general facade (30 December 2026)
 
-Done from the list in note 43: all 21 judged buildings, the six suggested landmarks (Hala Mirowska, Filharmonia, Hotel Polonia, Hotel Warszawa, Sejm, University Library) and three found on the way (Hala Gwardii, Walicow 11, Generation Park X).
+Done from the list in note 43: all 21 judged buildings, the six suggested landmarks (Hala Mirowska, Filharmonia, Hotel Polonia, Hotel Warszawa, Sejm, University Library) and four found on the way (Hala Gwardii, Walicow 11, Generation Park X, Zelazna 54).
 
 - `city_towers8_data.py` (27 s): OSM outline -> nested roof levels from the 0.5 m LiDAR, roof equipment as measured boxes, pitched roofs, curved skins (Zlote Tarasy glass, Library garden). `TOPS` picks the levels by hand where the automatic choice splits too finely. Output `data/work/city/towers8.json`.
 - `city_towers8.py`: one `face()` for every wall: glass set back behind piers and bands. `STYLE` holds colours, storey, bay, window size, fins, balconies, cornices read from the obliques by eye; `PICK` gives another style to single sides or levels.
@@ -9,5 +9,5 @@ Done from the list in note 43: all 21 judged buildings, the six suggested landma
 - Saving a changed city: `--try city_towers8 --prepare FILE` on output/t_city.blend takes a minute; adding and rendering in one session runs out of memory.
 - `city_towers5.clear_all()` now also removes the scattered roof boxes (points of "Real | roof plant") on rebuilt sites.
 
-Inferred: window counts, ornament, ground floors; Sejm and Library facades (no obliques there), the Library roof colours come from the 2025 orthophoto; plain red panel in place of the advertisement on Jana Pawla II 18.
+Inferred: window counts, ornament, ground floors; Sejm and Library facades (no obliques there), Zelazna 54 (built after 2022, an empty plot in the obliques), the Library roof colours come from the 2025 orthophoto; plain red panel in place of the advertisement on Jana Pawla II 18.
 Known: crumpled LiDAR roofs on the ordinary tenements (worst round Hotel Polonia); ground at the Sejm still the blurred photo; buildings without obliques in note 43 not done.
