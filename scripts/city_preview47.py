@@ -1,9 +1,30 @@
-"""py -3.14 scripts/city_preview47.py theatre block (prepared city, separate stills)."""
+"""Guarded previews. Run py -3.14 scripts/city_preview47.py teatr roofs_north.
+Note 48 names write to output/renders. Use --baseline for controls under output/audit48.
+Legacy theatre and block names retain the before/after workflow of note 47.
+"""
 import math
 from pathlib import Path
 import subprocess
 import sys
 import time
+
+if '--render-local' in sys.argv:
+    import bpy
+    scene = bpy.context.scene
+    bpy.context.preferences.system.gl_texture_limit = 'CLAMP_8192'
+    for im in bpy.data.images:
+        if im.source == 'FILE' and im.users and not im.packed_file and im.filepath:
+            path = Path(bpy.path.abspath(im.filepath))
+            if not path.exists():
+                source = Path(__file__).resolve().parents[1]/'output'
+                candidate = source/im.filepath[2:]
+                if im.filepath.startswith('//') and candidate.exists():
+                    im.filepath = str(candidate.resolve())
+                else:
+                    print('IMAGE missing',im.name,flush=True)
+    scene.render.filepath = sys.argv[sys.argv.index('--render-local')+1]
+    bpy.ops.render.render(write_still=True)
+    raise SystemExit(0)
 
 if 'bpy' in sys.modules or Path(sys.executable).stem.lower() == 'blender':
     import bpy
@@ -25,6 +46,15 @@ if 'bpy' in sys.modules or Path(sys.executable).stem.lower() == 'blender':
                                    and o.hide_render and len(o.users_collection)
                                    and 'prototype' not in o.name and o.users == 1])
 
+    # Discard distant geometry before site replacements allocate mesh copies.
+    if '--shots' in sys.argv:
+        from city_roofs48 import SHOTS
+        view = sys.argv[sys.argv.index('--shots')+1]
+        if view in SHOTS:
+            near_eye = SHOTS[view]
+            nearby(*near_eye)
+            bpy.data.orphans_purge(do_recursive=True)
+            city_cull.subset = subset
     city_cull.view = nearby
     runpy.run_path(str(Path(__file__).with_name('city_aerials.py')), run_name='__main__')
     raise SystemExit(0)
@@ -56,19 +86,39 @@ def render(view, after):
         name += '_v2'
     raw = OUT / (name + '_eye1.png')
     result = OUT / (name + '.png')
+    if view in SHOTS:
+        # Use a separate cache from the initial texture and modelling trials.
+        work = ROOT / 'output/audit48'
+        work.mkdir(exist_ok=True, parents=True)
+        name += '_final'
+        raw = work / (name + '_raw.png')
+        result = ROOT / 'output/renders' / ('Warsaw_'+view+'.png') if after else work/(view+'_before.png')
     if result.exists():
         return
     if any((p.info['name'] or '').lower() == 'blender.exe' for p in psutil.process_iter(['name'])):
         raise RuntimeError('Another Blender is running')
     start = time.monotonic()
     if not raw.exists():
-        cmd = [sys.executable, 'scripts/ram_guard.py', 'output/logs/audit47_local_'+name+'.log',
+        log = ROOT/'output/logs'/('audit48_prepare_' + name + '.log')
+        cmd = [sys.executable, 'scripts/ram_guard.py', str(log),
                BLENDER, '-b', str(ROOT/'output/t_city.blend'), '--python-exit-code', '1',
-               '--python', 'scripts/city_preview47.py', '--', (OUT/name).as_posix(), '--shots',
-               'eye1', '--eye1', ','.join(map(str, eye)), '--size', '1920', '--real2',
+               '--python', 'scripts/city_preview47.py', '--', (raw.parent/name).as_posix(), '--shots',
+               view if view in SHOTS else 'eye1', '--eye1', ','.join(map(str, eye)), '--size', '1920', '--real2',
                '--fog', '1', '--ao', '.9', '--aodist', '30', '--sun', 'auto']
-        if after:
+        if view in SHOTS and not after:
+            cmd.append('--base47')
+        elif after:
             cmd.extend(['--try', module])
+        if view in SHOTS:
+            scene = raw.with_suffix('.blend')
+            if not scene.exists():
+                subprocess.run(cmd+['--still-scene',str(scene)],check=True,cwd=ROOT)
+            if not scene.exists():
+                raise RuntimeError(f'No prepared scene, check {log}')
+            log = log.with_name(log.name.replace('prepare_', 'render_'))
+            cmd = [sys.executable,'scripts/ram_guard.py',str(log),BLENDER,'-b',str(scene),
+                   '--python-exit-code','1','--python','scripts/city_preview47.py',
+                   '--','--render-local',str(raw)]
         subprocess.run(cmd, check=True, cwd=ROOT)
         if not raw.exists():
             raise RuntimeError(name + ' failed, check guard and Blender log')
@@ -78,6 +128,14 @@ def render(view, after):
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True, parents=True)
+    from city_roofs48 import SHOTS
     for view in sys.argv[1:]:
+        if view in SHOTS:
+            pos, target, lens = SHOTS[view]
+            VIEWS[view] = ('city_roofs48', (*pos,*target,lens))
+            render(view, '--baseline' not in sys.argv)
+            continue
+        if view == '--baseline':
+            continue
         for after in (False, True):
             render(view, after)

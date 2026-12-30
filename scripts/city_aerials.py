@@ -29,6 +29,8 @@ DAY = (0., 43., 148., 7.6, (1, .95, .89), .30, (.46, .58, .76), ((.46, .58, .76)
 
 if opt("--light", "") == "morning": DAY = (0., 27., 112., 7.2, (1, .86, .70), .30, (.56, .62, .72), ((.62, .65, .70), (.38, .52, .76), (.18, .34, .68), (.07, .17, .44)), (1.08, 1.03, .98), .22)      # low warm sun from the south-east: lights the river side of the city, .45)) > 1: DAY = (*DAY[:3], 8.4, *DAY[4:6], (.60, .67, .76), ((.60, .67, .76), (.42, .55, .77), *DAY[7][2:]), *DAY[8:])      # misty day: paler, greyer air
 
+import city_roofs48
+SHOTS.update(city_roofs48.SHOTS)
 for i_ in range(1, 9):      # --eye1 x,y,z,ax,ay,az,lens: a free camera, --shots eye1
     if opt(f"--eye{i_}", ""): q_ = [float(v) for v in opt(f"--eye{i_}", "").split(",")]; SHOTS[f"eye{i_}"] = (tuple(q_[:3]), tuple(q_[3:6]), q_[6])
 if opt("--sun", ""):                                                             # --sun height,direction in degrees (from north), or auto: a warm sun over the shoulder of the camera, 60 degrees off its axis, within the part of the sky the sun reaches
@@ -57,6 +59,9 @@ if REAL2:
     import city_street
     if READY and opt("--try", ""): [__import__(m).build() for m in opt("--try", "").split(",")]      # new buildings on top of a prepared city
     if not READY: city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build()
+    if not (FILM or BAKE or PREPARE or opt("--try", "") or "--base47" in C.argv):
+        if city_roofs48.DATA.exists() and (C.ROOT / 'output/audit47/block.json').exists():
+            city_roofs48.build([SHOTS[k] for k in one if k])
     STREETS = [] if BAKE or FILM or "--nostreet" in C.argv else [city_street.Place(q) for q in city_street.names()] if READY else city_street.build_all([v[0] for v in SHOTS.values() if v[0][2] < 90])
     if "--noskyglass" not in C.argv: city_scans.skyglass()
     if PREPARE: sc["ready"] = 1; bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=PREPARE, copy=True, compress=False, relative_remap=False); print("AIR prepared", round(time.time() - t0), flush=True); sys.exit(0)
@@ -93,5 +98,10 @@ for k in opt("--shots", ",".join(SHOTS)).split(","):
     s = time.time(); p, a, lens = SHOTS[k]; cam.location = p; cam.data.clip_start = 20 if p[2] > 60 else .3; cam.rotation_euler = (Vector(a) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; sc.frame_set(1); F.light(0., 3., w, sun, comp, p)
     if cars: F.pose(cars, 3.)
     for q in ("thin", "ground"): comp.nodes[q].outputs[0].default_value *= float(opt("--fog", .45))
+    if opt("--still-scene", ""):
+        assert len(one) == 1
+        bpy.ops.wm.save_as_mainfile(filepath=opt("--still-scene", ""), copy=True,
+                                    compress=False, relative_remap=False)
+        sys.exit(0)
     part = out / f"{C.TAG}_{k}.part.png"; r.filepath = str(part); bpy.ops.render.render(write_still=True); part.replace(out / f"{C.TAG}_{k}.png"); print("AIR", k, round(time.time() - s), "s", flush=True)
     if REAL2 and len(one) > 1: city_cull.back(kept); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o not in plain]; bpy.data.orphans_purge(do_recursive=True)

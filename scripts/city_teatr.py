@@ -121,8 +121,42 @@ class Theatre(Kit):
         self.slab(0,-27,11.4,5,37,37.3,'zinc')
         self.loft([(3,-51,30.5,18.6,16),(3,-51,31.5,18.6,16),
                    (3,-51,33.8,15.8,13.7),(3,-51,35.5,10,8.7),(3,-51,36.2,2,2)],'copper',56)
-        for x in (-5,11):
-            self.slab(x,-85,6,8,46.3,47,'roof')
+        # Measured roof returns, with inferred caps and ventilation grilles.
+        import json
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[1]/'output/audit48/teatr.json'
+        if path.exists():
+            for x,y,z,w,d,h in json.loads(path.read_text()):
+                self.slab(x,y,w,d,z-.15,z+h,'zinc')
+                self.slab(x,y,w+.12,d+.12,z+h,z+h+.11,'base')
+                if min(w,d)>1.4:
+                    for yy in np.arange(y-.4*d,y+.41*d,.32):
+                        self.slab(x,yy,w*.8,.15,z+h+.11,z+h+.2,'shade')
+        # Attic, cornice and stone relief facing the rear street.
+        for z,w in [(32.3,.52),(33.15,.22),(44.9,.45),(45.85,.54)]:
+            self.slab(4,-101.57,40.5,1.9,z,z+w,'trim')
+        for x in (-13,-10,-7,15,18,21):
+            self.window(x,-102.1+(x+16)*.025,1.36,35,39.8,-1)
+        for side in (-1,1):
+            for z in (32.7,44.9,45.85):
+                self.slab(3.55+side*20,-85,1.48,33.3,z,z+.43,'trim')
+        # Horizontal mouldings follow the two projecting service wings.
+        for a,b in [((-37,-71),(-36,-127)),((44,-124),(43,-69))]:
+            dx,dy=b[0]-a[0],b[1]-a[1]
+            for z in (22.1,27.56,31.65):
+                self.box(((a[0]+b[0])/2,(a[1]+b[1])/2,z),
+                         (math.hypot(dx,dy),.86,.42),'trim',math.atan2(dy,dx))
+            for t in np.linspace(.035,.965,17):
+                self.slab(a[0]+dx*t,a[1]+dy*t,.71,.42,22.4,27.56,'stone')
+        for x in np.linspace(-40,50,24):
+            self.window(x,-135.02+(x+46)*4/101,1.48,17.92,19.65,-1)
+        for x in np.linspace(-32,40,9):
+            self.slab(x,-129.3+(x+32)*.031,1.1,1.68,21.3,22.17,'base')
+        for z in (22.,27.4,31.8):
+            for a,b in zip(rear[1:8],rear[2:9]):
+                dx,dy=b[0]-a[0],b[1]-a[1]
+                self.box(((a[0]+b[0])/2,(a[1]+b[1])/2,z),
+                         (math.hypot(dx,dy)+.28,.88,.36),'trim',math.atan2(dy,dx))
         for x in np.linspace(-16.8,22.8,11):
             self.slab(x,-69+(x+17)*.0375,.37,.45,32,46.2,'base')
             self.slab(x+1,-102+(x+17)*.025,.37,.45,42 if abs(x-3)<8 else 32,46.2,'base')
@@ -244,12 +278,16 @@ def build(clear=True):
     k.massing()
     for side in (-1,1):
         k.wing(side)
+    # A weathered copper roof wraps around the courtyard wing.
+    k.add([(74,-18,18.75),(84,-18,18.75),(71,-74,18.75),(67,-50,18.75)],
+          [(3,2,1,0)],'verdigris')
     k.portico()
     k.bronze_group()
     for a,b,h,n in [((55,-131),(-46,-135),21.3,25),((-46,-135),(-48,-78),21.3,15),
+                    ((-47,-77),(-66,-78),17.4,5),((71,-74),(53,-75),18.3,5),
                     ((53,-74),(55,-131),21.3,15),((-66,-78),(-86,-15),17.4,18),
-                    ((84,-18),(71,-74),18.3,16),((45,-52),(44,-17),18.3,9),
-                    ((74,-18),(68,-50),18.3,8),((45,-52),(68,-50),18.3,6)]:
+                    ((84,-18),(71,-74),18.3,16),((44,-17),(45,-52),18.3,9),
+                    ((68,-50),(74,-18),18.3,8),((45,-52),(68,-50),18.3,6)]:
         k.street(a,b,h,n)
     mats = {m: simple('Teatr | '+m,*PALETTE[m]) for m in k.m}
     ob = k.mesh('LM | Teatr Wielki trial',mats)

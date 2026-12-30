@@ -188,3 +188,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - city_teatr.py models Teatr Wielki using city_street and city_towers5.
 - city_block47_data.py fits five roofs to local heights. city_block47.py builds the block using city_towers8.
 - city_audit47.py uses city_photo and city_block47_data for contact sheets, local controls and a separate measurement check.
+
+## City update (note 48)
+- city_roofs48_data.py fits six simple roof decks and locates projections using city_block47_data and city_roofs48.
+- city_roofs48.py registers five still cameras and builds local additions via city_towers8, city_teatr and city_block47. Used by city_aerials and city_preview47.
+- city_preview47.py uses ram_guard, city_cull, city_aerials and city_finish. Named note 48 views use separate preparation and render processes.
