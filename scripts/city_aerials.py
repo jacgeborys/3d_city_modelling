@@ -29,6 +29,8 @@ DAY = (0., 43., 148., 7.6, (1, .95, .89), .30, (.46, .58, .76), ((.46, .58, .76)
 
 if opt("--light", "") == "morning": DAY = (0., 27., 112., 7.2, (1, .86, .70), .30, (.56, .62, .72), ((.62, .65, .70), (.38, .52, .76), (.18, .34, .68), (.07, .17, .44)), (1.08, 1.03, .98), .22)      # low warm sun from the south-east: lights the river side of the city, .45)) > 1: DAY = (*DAY[:3], 8.4, *DAY[4:6], (.60, .67, .76), ((.60, .67, .76), (.42, .55, .77), *DAY[7][2:]), *DAY[8:])      # misty day: paler, greyer air
 
+for i_ in range(1, 9):      # --eye1 x,y,z,ax,ay,az,lens: a free camera, --shots eye1
+    if opt(f"--eye{i_}", ""): q_ = [float(v) for v in opt(f"--eye{i_}", "").split(",")]; SHOTS[f"eye{i_}"] = (tuple(q_[:3]), tuple(q_[3:6]), q_[6])
 BAKE = opt("--bake", "")      # save the scene cut down to what the --shots cameras see, for quick tries with city_street_try.py
 t0 = time.time(); REAL2 = "--real2" in C.argv      # full crowns, scanned surfaces, photographed sky, traffic
 if REAL2: import city_scans, city_oldtown, city_market, city_colours; city_scans.use(city_ground_mat); sc.get("ready") or city_colours.apply()
@@ -40,7 +42,7 @@ if not READY:
     if REAL2: import city_wz; city_wz.ground(); import city_shape, city_towers2, city_towers3, city_fix; city_shape.seat(); city_shape.bridges(); bpy.data.objects["City | lamps"].hide_render = True      # night markers, seen as floating dots by day
     city_ground_mat.marks(); city_ground_mat.thin_trees(); F.swap("City | water", F.river()); F.swap("City | concrete", F.deck())
     bpy.data.objects.remove(bpy.data.objects["City | beyond"])      # its far edge drew a line on the horizon; the hazy sky below the horizon does the same job
-    P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); REAL2 and (city_oldtown.clear(), city_market.clear(), city_towers2.clear(), city_towers3.clear()); city_special.apply(); REAL2 and ("--nofix" in C.argv or city_fix.apply(), city_shape.seat_walls(), city_towers2.build(), city_towers3.build(), "--nozones" in C.argv or __import__("city_zones").apply(), __import__("city_towers4").build(), __import__("city_squares").build()); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
+    P = bpy.data.objects["Warsaw | Palace of Culture v2"]; city_palace_top.build(P); F.relight(P); REAL2 and (city_oldtown.clear(), city_market.clear(), city_towers2.clear(), city_towers3.clear()); city_special.apply(); REAL2 and ("--nofix" in C.argv or city_fix.apply(), city_shape.seat_walls(), city_towers2.build(), city_towers3.build(), "--nozones" in C.argv or __import__("city_zones").apply(), __import__("city_towers4").build(), __import__("city_towers5").build(), __import__("city_squares").build()); city_real.apply(); REAL2 and city_scans.glass(); print("AIR materials", round(time.time() - t0), flush=True)
     cars = F.vehicles() if "--cars" in C.argv else None
     if not cars: bpy.data.objects.remove(bpy.data.objects["City | cars"])
 one = opt("--shots", "").split(","); FILM = opt("--film", "")
@@ -49,6 +51,7 @@ if REAL2:
     import city_trees, city_cars, city_stadium
     assert one[0] or PREPARE, "--real2 needs --shots: details follow the camera"
     import city_street
+    if READY and opt("--try", ""): [__import__(m).build() for m in opt("--try", "").split(",")]      # new buildings on top of a prepared city
     if not READY: city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build()
     STREETS = [] if BAKE or FILM or "--nostreet" in C.argv else [city_street.Place(q) if READY else city_street.build(q, [v[0] for v in SHOTS.values() if v[0][2] < 90]) for q in city_street.PLACE]
     if PREPARE: sc["ready"] = 1; bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=PREPARE, copy=True, compress=False, relative_remap=False); print("AIR prepared", round(time.time() - t0), flush=True); sys.exit(0)

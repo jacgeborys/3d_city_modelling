@@ -14,6 +14,7 @@ from pyproj import Transformer
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import city_paint_data as P
 D = P.D; T = Transformer.from_crs(4326, 2180, always_xy=True).transform; B = Transformer.from_crs(2180, 4326, always_xy=True).transform
+BLOCKS = {f"b_{x}_{y}": (x, y, x + 500, y + 500) for y in range(-1300, 1700, 500) for x in range(-1200, 1800, 500)}      # centre of the city, 3 x 3 km
 ZONES = {"dmowski": (775, -500, 1130, -40), "onz": (-250, -225, 325, 255)}
 TRACED = {"onz", "dmowski"}                # few road outlines in OSM: asphalt as traced from the photo (city_kerbs_data.py), straightened
 GREEN = {"garden": "shrub", "grass": "grass", "flowerbed": "shrub", "scrub": "shrub", "shrubbery": "shrub"}

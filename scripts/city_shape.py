@@ -100,6 +100,8 @@ def decks():
             along = np.hypot(*(c[-1, :2] - c[0, :2])) > 30 and far < 22 and mid[0] > 1000
             if "sko-D" in d["name"] or along or np.sort(c[:, 2] - c[:, 3])[-2] < 1.2: ("sko-D" in d["name"] or along) and _WZ.add(i); continue
             if d["name"] != "Plac Na Rozdrozu": tidy(d); c = np.array(d["c"])
+            if "tokrzyski" in d["name"]:                                          # east end: the measured line rose over ground guessed below the deck; the street comes down to -26.7 at Zamoscie (LiDAR surface)
+                k = slice(-7, None); e = c[-1, :2] - c[-8, :2]; e /= np.hypot(*e); c[-1, :2] += e * 9.; s_ = (c[k, :2] - c[-8, :2]) @ e; c[k, 2] = np.interp(s_, [0, s_[-1]], [c[-8, 2], -26.75])
             if d["name"] != "Plac Na Rozdrozu":                                   # line moved to the middle between the measured edges; ends run into the ground
                 l, r = np.array(d["l"]), np.array(d["r"]); c[:, :2] += np.c_[-t[:, 1], t[:, 0]] * ((l - r) / 2)[:, None]; t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]; d["h"] = (l + r) / 2; ax_ = city_river.axis(d)
                 if d["river"] and not ax_ and len(c) > 30: ease(d, c); t = np.gradient(c[:, :2], axis=0); t /= np.hypot(*t.T)[:, None]
