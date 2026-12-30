@@ -4,6 +4,7 @@ build()  Mennica Legacy Tower with its slanted crown, the sixteen equal slabs of
 Measured: outlines (OSM, survey map), heights along roofs (LiDAR 2025), window rhythm (obliques). Inferred: flat layout behind balconies, plant on roofs, balcony depth.
 """
 import math
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix
@@ -35,6 +36,11 @@ def clear_all():
         for P, a, b, t in boxes: i = np.flatnonzero((c[:, 0] > a[0]) & (c[:, 0] < b[0]) & (c[:, 1] > a[1]) & (c[:, 1] < b[1]) & (c[:, 2] < t)); k[i[inside(P, c[i])]] = True
         return k
     print("TOWERS5 old faces", {k: drop_faces(bpy.data.objects[k], hit) for k in ("City | walls", "City | trim", "City | detail boxes", "City | roofs", "Real | lidar roofs", "Real | lidar roofs cut", "Real | roof edges", "Fix | walls", "Fix | roofs", "Real | roof plant") if k in bpy.data.objects}, flush=True)
+    o = bpy.data.objects.get("Real | roof plant")                               # scattered boxes and chimneys: one point each
+    if o and not len(o.data.polygons):
+        n = len(o.data.vertices); c = np.empty(n * 3, np.float32); o.data.vertices.foreach_get("co", c); k = np.flatnonzero(hit(c.reshape(-1, 3)))
+        if len(k): b = bmesh.new(); b.from_mesh(o.data); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[i] for i in k], context="VERTS"); b.to_mesh(o.data); b.free(); o.data.update()
+        print("TOWERS5 old roof boxes", len(k), "of", n, flush=True)
 
 
 def oval(c, a, b, yaw, n=48, p=2.6):
