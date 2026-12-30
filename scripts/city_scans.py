@@ -51,6 +51,19 @@ def glass():
     print("GLASS", len(n), n, flush=True)
 
 
+def skyglass():
+    """Glass tints were read from aerial photos, where walls mirror dark streets. A wall seen from below mirrors the sky: the tint turns paler as the mirrored ray rises above the horizon (strength inferred, no ground photos yet)."""
+    n = 0
+    for m in bpy.data.materials:
+        if m.get("skyglass") or not m.use_nodes or not m.name.startswith(("LM | g:", "LM | pane", "LM | winpane", "LM | vglass", "LM | hall", "LM | dcglass", "R1 | coated", "R1 lifts | glazing", "Q22 | September | Solar glass", "Q22 | September | Backpainted", "City | Rondo glass", "R1 | unresolved glass", "Unverified glass")): continue
+        t = N.tree = m.node_tree; g = N.node("ShaderNodeNewGeometry"); up = ramp(split(N(g.outputs["Incoming"]))[2] * -1, -.10, .12, 0., 1.)      # height of the ray mirrored by an upright wall
+        for b in [q for q in t.nodes if q.type == "BSDF_PRINCIPLED"]:
+            c, e = b.inputs["Base Color"], b.inputs["Metallic"]; old = N(c.links[0].from_socket) if c.is_linked else vec(*c.default_value[:3]); me = N(e.links[0].from_socket) if e.is_linked else None; v = e.default_value
+            t.links.new(mix(up, old, C.addc(scale(old, .40), vec(.42, .465, .50))).s, c); t.links.new(((me * (1 - up) + up * .92) if me else (1 - up) * v + up * .92).s, e)
+        m["skyglass"] = 1; n += 1
+    print("GLASS sky tint", n, sum(m.name.startswith("LM | g:") for m in bpy.data.materials), flush=True)
+
+
 def sky(w, haze, az, gain=1.3, sun_u=.5951):
     """Photographed sky turned so that its sun stands at az (degrees from north); the sun itself is cut out because the sun lamp gives that light."""
     t = N.tree = w.node_tree; x, y, z = split(N(N.node("ShaderNodeTexCoord").outputs["Generated"])); q = sun_u * 2 * math.pi - math.pi; a0 = math.atan2(-math.cos(q), math.sin(q)); k = a0 - math.radians(az); c, s = math.cos(k), math.sin(k)

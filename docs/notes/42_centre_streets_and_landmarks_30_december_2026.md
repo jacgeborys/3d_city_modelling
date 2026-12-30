@@ -13,6 +13,7 @@
 | `city_towers5.py` | Mennica slanted crown, 16 equal Za Zelazna Brama slabs, Patelnia pavilion | LiDAR, OSM, obliques |
 | `city_karowa.py` | Wiadukt Markiewicza on Karowa street, Karowa 31 and 31A | OSM edges, LiDAR, obliques |
 | `city_towers6.py` | Hotel Bristol, Presidential Palace, Warsaw Towers, Centrum Krolewska, Domy Centrum | OSM, LiDAR, obliques |
+| `city_towers7.py` | Warszawa Centralna (folded roof over a recessed hall), Varso I and II (replaces the old "Twin slabs") | OSM, LiDAR, obliques |
 | `city_shape.py` | east end of the Swietokrzyski bridge comes down to the street at Zamoscie | LiDAR surface |
 
 Wiadukt Markiewicza is the Karowa spiral, not the Pancera viaduct (earlier notes mixed them up).
@@ -23,3 +24,6 @@ Inferred: ornament and window counts of the Bristol, figures on the viaduct pier
 - The car park beside Varso is drawn as paving.
 - Crumpled LiDAR roofs on ordinary buildings, best seen from below 100 m.
 - Not modelled by hand yet: Hala Mirowska, Zacheta, Filharmonia, Hotel Polonia, Hotel Warszawa (ours is 29 m, the real one 66 m), Sejm, University Library.
+
+## Glass
+`city_scans.skyglass()`: tints were read from aerial photos, where glass mirrors dark streets, so towers looked black from the pavement. The tint now turns paler as the mirrored ray rises above the horizon. Strength is inferred; ground photos of about ten towers would settle it.
