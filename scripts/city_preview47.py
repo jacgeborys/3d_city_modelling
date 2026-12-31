@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 if '--render-local' in sys.argv:
@@ -95,12 +96,9 @@ def render(view, after):
     scene_path = master
     if not master.exists():
         raise FileNotFoundError(master)
-    raw = OUT / (name + '_eye1.png')
     result = OUT / (name + '.png')
     if view in SHOTS:
-        # Use a separate cache from the initial texture and modelling trials.
         work = ROOT / 'output' / batch
-        work.mkdir(exist_ok=True, parents=True)
         version = sys.argv[sys.argv.index('--version')+1] if '--version' in sys.argv else 'final'
         if not version.isalnum():
             raise ValueError('Use an alphanumeric version')
@@ -108,7 +106,6 @@ def render(view, after):
         if after:
             cache = 'v8_'+version
         name += '_'+cache
-        raw = work / (name + '_raw.png')
         result = ROOT / 'output/renders' / ('Warsaw_'+view+'.png') if after else work/(view+'_before.png')
         if version!='final':
             result = work/(name+'.png')
@@ -119,7 +116,12 @@ def render(view, after):
     if any((p.info['name'] or '').lower() == 'blender.exe' for p in psutil.process_iter(['name'])):
         raise RuntimeError('Another Blender is running')
     start = time.monotonic()
-    if not raw.exists():
+    result.parent.mkdir(exist_ok=True, parents=True)
+    (ROOT/'output/logs').mkdir(exist_ok=True)
+    # Share a temporary directory between the two Blender processes.
+    # Only the finished still and logs survive a run.
+    with tempfile.TemporaryDirectory(prefix='preview_', dir=ROOT/'output') as tmp:
+        raw = Path(tmp) / (name + ('_raw.png' if view in SHOTS else '_eye1.png'))
         log = ROOT/'output/logs'/(batch+'_prepare_' + name + '.log')
         cmd = [sys.executable, 'scripts/ram_guard.py', str(log),
                BLENDER, '-b', str(scene_path), '--python-exit-code', '1',
@@ -128,11 +130,8 @@ def render(view, after):
                '--fog', '1', '--ao', '.9', '--aodist', '30', '--sun', 'auto']
 
         if view in SHOTS:
-            cache_dir = ROOT/'output/archive/view_cache'/batch
-            cache_dir.mkdir(exist_ok=True,parents=True)
-            scene = cache_dir / (raw.stem+'.blend')
-            if not scene.exists():
-                subprocess.run(cmd+['--still-scene',str(scene)],check=True,cwd=ROOT)
+            scene = raw.with_suffix('.blend')
+            subprocess.run(cmd+['--still-scene',str(scene)],check=True,cwd=ROOT)
             if not scene.exists():
                 raise RuntimeError(f'No prepared scene, check {log}')
             log = log.with_name(log.name.replace('prepare_', 'render_'))
@@ -142,12 +141,11 @@ def render(view, after):
         subprocess.run(cmd, check=True, cwd=ROOT)
         if not raw.exists():
             raise RuntimeError(name + ' failed, check guard and Blender log')
-    subprocess.run([sys.executable, 'scripts/city_finish.py', str(raw), str(result)], check=True, cwd=ROOT)
+        subprocess.run([sys.executable, 'scripts/city_finish.py', str(raw), str(result)], check=True, cwd=ROOT)
     print(name, round(time.monotonic()-start), 'seconds', flush=True)
 
 
 if __name__ == '__main__':
-    OUT.mkdir(exist_ok=True, parents=True)
     from city_roofs48 import SHOTS
     names = sys.argv[1:]
     if '--version' in names:
