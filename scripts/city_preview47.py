@@ -85,9 +85,11 @@ def render(view, after):
     module, eye = VIEWS[view]
     batch = 'audit50' if view.startswith('roads_') else 'audit49' if view.startswith(('zacheta','district_')) else 'audit48'
     name = view + ('_after' if after else '_before')
+    if view.startswith('paryska'):
+        batch = 'audit51'
     if after and view in ('theatre', 'block'):
         name += '_v2'
-    master = ROOT/'output/Warsaw_city_v6.blend'
+    master = ROOT/'output/Warsaw_city_v7.blend'
     scene_path = master
     if not master.exists():
         raise FileNotFoundError(master)
@@ -102,7 +104,7 @@ def render(view, after):
             raise ValueError('Use an alphanumeric version')
         cache = version
         if after:
-            cache = 'v6_'+version
+            cache = 'v7_'+version
         name += '_'+cache
         raw = work / (name + '_raw.png')
         result = ROOT / 'output/renders' / ('Warsaw_'+view+'.png') if after else work/(view+'_before.png')

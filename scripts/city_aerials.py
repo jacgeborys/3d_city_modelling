@@ -1,6 +1,6 @@
 """Aerial stills of the whole city in daylight, one Blender run for all views (Blender 5.2).
 
-  blender -b output/Warsaw_city_v6.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--real2] [--fog .45] [--ao 0] [--aodist 12]
+  blender -b output/Warsaw_city_v7.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--real2] [--fog .45] [--ao 0] [--aodist 12]
 Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/renders/TAG_SHOT.png
 """
 import sys, time

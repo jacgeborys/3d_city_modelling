@@ -5,9 +5,10 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 
 ## Current master and aerial roads (31 December 2026)
 
-- `city_preview47.py` renders named stills from Warsaw_city_v6.blend. See [note 50](../docs/notes/50_roads.md) for cameras, caches and recovery.
+- `city_preview47.py` renders named stills from Warsaw_city_v7.blend. See [note 51](../docs/notes/51_paryska.md) for the crossing and [note 50](../docs/notes/50_roads.md) for earlier cameras and recovery.
+- `city_paryska51.py` builds and checks v7 from v6 in Blender and positions still traffic. Uses city_street, city_shape and city_master50.
 - `city_roads50.py` prepares major road markings in Python, builds the two junctions in Blender and places traffic for stills. Uses city_traffic, city_shape, city_build and city_street.
-- `city_master50.py` builds and checks the working scene in Blender. Uses city_roofs48, city_roads50, city_aerials and city_archive50.
+- `city_master50.py` builds and checks v6 in Blender. Uses city_roofs48, city_roads50, city_aerials and city_archive50.
 - `city_archive50.py` inventories, moves, verifies and restores older scenes with SHA-256 checks.
 
 ## Whole-city model (current direction, 22 Dec 2026)

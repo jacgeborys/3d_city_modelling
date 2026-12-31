@@ -1,7 +1,7 @@
 #!/bin/bash
 # Renders again every view that has a picture output/renders/Warsaw_VIEW.png, one Blender session a view on the prepared city (about 50 s each), and overwrites it once the new picture opens.
-# bash scripts/city_aerials_all.sh [views...]; log output/logs/all.log; a view already newer than output/Warsaw_city_v6.blend is skipped, so it can be started again
-export SCENE=D:/QGIS/flight_animation/output/Warsaw_city_v6.blend
+# bash scripts/city_aerials_all.sh [views...]; log output/logs/all.log; a view already newer than output/Warsaw_city_v7.blend is skipped, so it can be started again
+export SCENE=D:/QGIS/flight_animation/output/Warsaw_city_v7.blend
 V=${@:-$(ls output/renders/Warsaw_*.png | sed 's/.*Warsaw_//; s/\.png//')}
 for v in $V; do
   [ output/renders/Warsaw_$v.png -nt $SCENE ] && continue
