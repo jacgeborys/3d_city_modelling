@@ -60,8 +60,7 @@ if REAL2:
     if READY and opt("--try", ""): [__import__(m).build() for m in opt("--try", "").split(",")]      # new buildings on top of a prepared city
     if not READY: city_stadium.build(city_stadium.terrain()); city_oldtown.build(); city_market.build(); city_wz.build()
     if not (FILM or BAKE or PREPARE or opt("--try", "") or "--base47" in C.argv):
-        if city_roofs48.DATA.exists() and (C.ROOT / 'output/audit47/block.json').exists():
-            city_roofs48.build([SHOTS[k] for k in one if k])
+        city_roofs48.build([SHOTS[k] for k in one if k])
     STREETS = [] if BAKE or FILM or "--nostreet" in C.argv else [city_street.Place(q) for q in city_street.names()] if READY else city_street.build_all([v[0] for v in SHOTS.values() if v[0][2] < 90])
     if "--noskyglass" not in C.argv: city_scans.skyglass()
     if PREPARE: sc["ready"] = 1; bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=PREPARE, copy=True, compress=False, relative_remap=False); print("AIR prepared", round(time.time() - t0), flush=True); sys.exit(0)

@@ -12,7 +12,16 @@ def theatre(x,y,z):
     return 790+c*x-s*y,1220+s*x+c*y,z-3.89
 
 
+def gallery(x,y,z):
+    a = math.radians(22.61)
+    return 892+math.cos(a)*x-math.sin(a)*y,711+math.sin(a)*x+math.cos(a)*y,z
+
+
 SHOTS = {
+    'district_centre': ((973,260,116),(904,363,20),46),
+    'district_nw': ((-1021,1413,147),(-1116,1594,16),42),
+    'district_se': ((1112,-835,145),(1270,-743,11),37),
+    'zacheta': (gallery(103,-30,45),gallery(7,6,9),46),
     'teatr': (theatre(59,190,93),theatre(0,-23,14),40),
     'teatr_rear': (theatre(-140,-290,142),theatre(0,-60,18),45),
     'teatr_side': (theatre(248,28,119),theatre(0,-51,14),41),
@@ -77,11 +86,17 @@ def build(views=None):
         import city_teatr
         city_teatr.build()
         bpy.context.scene['teatr48'] = True
-    if close(178,-841) and not bpy.context.scene.get('south48'):
+    if close(178,-841) and (ROOT/'output/audit47/block.json').exists() and not bpy.context.scene.get('south48'):
         import city_block47
         city_block47.build()
         bpy.context.scene['south48'] = True
-    if close(740,580) and not bpy.context.scene.get('north48'):
+    if close(740,580) and DATA.exists() and not bpy.context.scene.get('north48'):
         north()
         bpy.context.scene['north48'] = True
+    if close(892,711) and not bpy.context.scene.get('gallery49'):
+        import city_zacheta
+        city_zacheta.build()
+        bpy.context.scene['gallery49'] = True
+    import city_roofs49
+    city_roofs49.build(views)
     bpy.context.view_layer.update()

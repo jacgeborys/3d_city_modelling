@@ -1,6 +1,7 @@
 """Guarded previews. Run py -3.14 scripts/city_preview47.py teatr roofs_north.
 Note 48 names write to output/renders. Use --baseline for controls under output/audit48.
 Legacy theatre and block names retain the before/after workflow of note 47.
+Use --version LABEL for a fresh named comparison in the working directory.
 """
 import math
 from pathlib import Path
@@ -81,6 +82,7 @@ VIEWS = {
 
 def render(view, after):
     module, eye = VIEWS[view]
+    batch = 'audit49' if view.startswith(('zacheta','district_')) else 'audit48'
     name = view + ('_after' if after else '_before')
     if after and view in ('theatre', 'block'):
         name += '_v2'
@@ -88,18 +90,26 @@ def render(view, after):
     result = OUT / (name + '.png')
     if view in SHOTS:
         # Use a separate cache from the initial texture and modelling trials.
-        work = ROOT / 'output/audit48'
+        work = ROOT / 'output' / batch
         work.mkdir(exist_ok=True, parents=True)
-        name += '_final'
+        version = sys.argv[sys.argv.index('--version')+1] if '--version' in sys.argv else 'final'
+        if not version.isalnum():
+            raise ValueError('Use an alphanumeric version')
+        cache = version
+        if after and batch == 'audit49' and version == 'final':
+            cache = 'clean' if view == 'zacheta' else 'aligned'
+        name += '_'+cache
         raw = work / (name + '_raw.png')
         result = ROOT / 'output/renders' / ('Warsaw_'+view+'.png') if after else work/(view+'_before.png')
+        if version!='final':
+            result = work/(name+'.png')
     if result.exists():
         return
     if any((p.info['name'] or '').lower() == 'blender.exe' for p in psutil.process_iter(['name'])):
         raise RuntimeError('Another Blender is running')
     start = time.monotonic()
     if not raw.exists():
-        log = ROOT/'output/logs'/('audit48_prepare_' + name + '.log')
+        log = ROOT/'output/logs'/(batch+'_prepare_' + name + '.log')
         cmd = [sys.executable, 'scripts/ram_guard.py', str(log),
                BLENDER, '-b', str(ROOT/'output/t_city.blend'), '--python-exit-code', '1',
                '--python', 'scripts/city_preview47.py', '--', (raw.parent/name).as_posix(), '--shots',
@@ -129,7 +139,11 @@ def render(view, after):
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True, parents=True)
     from city_roofs48 import SHOTS
-    for view in sys.argv[1:]:
+    names = sys.argv[1:]
+    if '--version' in names:
+        i = names.index('--version')
+        del names[i:i+2]
+    for view in names:
         if view in SHOTS:
             pos, target, lens = SHOTS[view]
             VIEWS[view] = ('city_roofs48', (*pos,*target,lens))

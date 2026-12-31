@@ -193,3 +193,8 @@ Regenerate after adding scripts (docs generator lives outside the repo; ask Clau
 - city_roofs48_data.py fits six simple roof decks and locates projections using city_block47_data and city_roofs48.
 - city_roofs48.py registers five still cameras and builds local additions via city_towers8, city_teatr and city_block47. Used by city_aerials and city_preview47.
 - city_preview47.py uses ram_guard, city_cull, city_aerials and city_finish. Named note 48 views use separate preparation and render processes.
+
+## Central roofs and gallery (note 49)
+- city_roofs49_data.py validates roof shapes against the surface model and samples local roof colours. Uses city_block47_data.
+- city_roofs49.py matches complete live meshes and adds measured roof detail via city_street. Called by city_roofs48.
+- city_zacheta.py builds the eastern entrance and skylights using city_teatr, city_street and city_roofs48.
