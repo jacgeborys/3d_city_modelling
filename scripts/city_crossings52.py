@@ -6,8 +6,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'output'
-AUDIT = OUT / 'audit52'
-MASTER = OUT / 'Warsaw_city_v8.blend'
+AUDIT = ROOT / 'data/work/city/current'
+MASTER = OUT / 'Warsaw_city.blend'
 
 
 class Approach:
@@ -205,7 +205,7 @@ def main():
     assert Path(bpy.data.filepath).resolve()==OUT/'Warsaw_city_v7.blend'
     if MASTER.exists():
         raise FileExistsError(MASTER)
-    AUDIT.mkdir(exist_ok=True)
+    AUDIT.mkdir(parents=True,exist_ok=True)
     def obsolete(p):
         u,v = OBO.local(p)
         s,t = GDA.local(p)
@@ -215,7 +215,7 @@ def main():
     stats = {a.name:model(a) for a in (OBO,GDA)}
     stats['removed'] = removed
     sc['crossings52'] = True
-    sc.render.filepath = (OUT/'renders/Warsaw_v8_manual.png').as_posix()
+    sc.render.filepath = (OUT/'renders/Warsaw_manual.png').as_posix()
     result = bpy.ops.wm.save_as_mainfile(filepath=str(MASTER),copy=True,compress=False,relative_remap=True)
     assert 'FINISHED' in result
     (AUDIT/'profile.json').write_text(json.dumps(stats,indent=2))

@@ -3,11 +3,27 @@ Generated from module docstrings and local imports. Scripts import each other by
 Columns: lines, purpose (first docstring sentence), imports -> local modules it uses, used by <- local modules that import it.
 Regenerate after adding scripts (docs generator lives outside the repo; ask Claude).
 
-## Current master and aerial roads (31 December 2026)
+## Active workflow
 
-- `city_preview47.py` renders named stills from Warsaw_city_v8.blend. See [note 52](../docs/notes/52_crossings.md) for the latest cameras and [note 50](../docs/notes/50_roads.md) for earlier cameras and recovery.
-- `city_crossings52.py` builds and checks the Obozowa and Most Gdański approaches from v7 in Blender. Supplies traffic and tree masks to city_cars and city_trees. Uses city_street, city_shape and city_master50.
-- `city_paryska51.py` builds and checks v7 from v6 in Blender and positions still traffic. Uses city_street, city_shape and city_master50.
+Start with the [project sign-off](../docs/PROJECT_HANDOFF.md). The scripts share one import directory for Blender and local Python.
+
+| Module | Responsibility | Local imports |
+|---|---|---|
+| `city_project.py` | Master, state, renderer, log and image paths | None |
+| `city_views.py` | Camera coordinates and lenses | city_roofs48 |
+| `city_render.py` | Guarded, resumable stills and checked replacement | city_project, city_views, ram_guard, city_render_worker, city_finish |
+| `city_render_worker.py` | Blender preparation, visibility filtering and rendering | city_master50, city_views, city_cull, city_aerials |
+| `city_status.py` | ETA, checksum and published image checks | city_project, city_views, city_render |
+| `city_review.py` | Group height and asphalt discrepancies by 500 m area and rank example views | city_project, city_views, city_road_source |
+| `city_road_source.py` | Read-only QGIS Python adapter for BDOT lines | None |
+| `city_preview47.py` | Compatibility entry point | city_render |
+| `city_crossings52.py` | Obozowa and Most Gda?ski geometry, traffic, tree exclusions and master checks | city_street, city_shape, city_master50 |
+| `city_paryska51.py` | Paryska geometry and still traffic | city_street, city_shape, city_master50 |
+
+## Earlier build steps and supporting modules
+
+Some older commands below require retired scenes, crops or manifests. The `check` command for the current model is documented in the sign-off.
+
 - `city_roads50.py` prepares major road markings in Python, builds the two junctions in Blender and places traffic for stills. Uses city_traffic, city_shape, city_build and city_street.
 - `city_master50.py` builds and checks v6 in Blender. Uses city_roofs48, city_roads50, city_aerials and city_archive50.
 - `city_archive50.py` inventories, moves, verifies and restores older scenes with SHA-256 checks.

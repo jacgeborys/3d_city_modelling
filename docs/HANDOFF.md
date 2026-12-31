@@ -1,4 +1,8 @@
-# HANDOFF - Warsaw photoreal fly-through (read this first)
+# Historical project notes
+
+For the active scene, use [the current sign-off](PROJECT_HANDOFF.md). The following notes refer to older files.
+
+## Earlier Warsaw fly-through handoff
 
 Written for a fresh chat (Opus). Everything below is on disk in `D:\QGIS\flight_animation`. Also read `README.md` (chronological log) when you need history.
 

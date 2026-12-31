@@ -12,11 +12,10 @@ A = sys.argv[sys.argv.index("--") + 1:]; opt = lambda k, d=None: A[A.index(k) + 
 import city_build as C, city_flyover as F
 t0 = time.time(); sc = bpy.context.scene; S = {k: list(v) for k, v in sc["shots"].items()}
 for k in S: S[k] = city = [float(q) for q in S[k]]
-import re
-src = (Path(__file__).parent / "city_aerials.py").read_text(encoding="utf8")
-for k in list(S):                                                               # cameras as they stand in city_aerials.py now
-    m = re.search(rf'"{k}": \(\(([^)]*)\), \(([^)]*)\), ([\d.]+)\)', src)
-    if m: S[k] = [float(q) for q in f"{m[1]},{m[2]},{m[3]}".split(",")]
+from city_views import SHOTS
+for k in S.keys() & SHOTS.keys():
+    pos, target, lens = SHOTS[k]
+    S[k] = [*pos, *target, lens]
 if opt("--eye"): S = {"eye": [float(q) for q in opt("--eye").split(",")]}
 want = opt("--shots", ",".join(S)).split(",")
 import numpy as np, city_street as R

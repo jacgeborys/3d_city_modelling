@@ -3,7 +3,7 @@
   py -3.8 -W ignore scripts/city_rank.py            needs data/work/city/shape.npz (city_aerials.py --shapecheck) and hand.npz (city_rank_hand.py) -> output/diagnostics/city_rank.csv
 Seen: rays from every camera of city_aerials.py with a picture in output/renders, over the laser surface on a 3 m grid (6 x 6 km). Error: mean height difference inside the footprint, trees left out. Facades are not judged here.
 """
-import ast, csv, re
+import csv
 import numpy as np
 from rasterio import features, transform
 from city_bridges_data import surface, nmt, ROOT, D
@@ -12,7 +12,8 @@ import city_street_data as S
 
 
 def shots():
-    s = (ROOT / "scripts/city_aerials.py").read_text(encoding="utf8"); i = s.index("SHOTS = {"); return ast.literal_eval(s[i + 8:re.search(r"^\s*\}|\}\s*$", s[i:], re.M).end() + i].strip())
+    from city_views import SHOTS
+    return SHOTS.copy()
 
 
 def main():
