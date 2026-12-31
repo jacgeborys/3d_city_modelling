@@ -3,6 +3,13 @@ Generated from module docstrings and local imports. Scripts import each other by
 Columns: lines, purpose (first docstring sentence), imports -> local modules it uses, used by <- local modules that import it.
 Regenerate after adding scripts (docs generator lives outside the repo; ask Claude).
 
+## Current master and aerial roads (31 December 2026)
+
+- `city_preview47.py` renders named stills from Warsaw_city_v6.blend. See [note 50](../docs/notes/50_roads.md) for cameras, caches and recovery.
+- `city_roads50.py` prepares major road markings in Python, builds the two junctions in Blender and places traffic for stills. Uses city_traffic, city_shape, city_build and city_street.
+- `city_master50.py` builds and checks the working scene in Blender. Uses city_roofs48, city_roads50, city_aerials and city_archive50.
+- `city_archive50.py` inventories, moves, verifies and restores older scenes with SHA-256 checks.
+
 ## Whole-city model (current direction, 22 Dec 2026)
 
 - `city_ortho.py` GUGiK WMS orthophoto sheets for the city: 2 m wide, 0.5 m centre (~75 MB). -> data/raw/ortho_city

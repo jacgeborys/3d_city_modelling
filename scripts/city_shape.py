@@ -113,6 +113,10 @@ def decks():
                     e = float(height(*c[k, :2])) + .1 - c[k, 2]; m = min(5, len(c) // 2)
                     if abs(e) < 1.8: c[k + o * np.arange(m), 2] += e * (1 - np.arange(m) / m)
             else: d["h"] = np.full(len(c), d["w"] / 2)
+            # The sampled middle of this overpass follows the trench below.
+            # Interpolate between the two approach elevations for the upper deck.
+            if i==286 and np.linalg.norm(mid[:2]-[525,-1752])<10:
+                c[:,2]=np.linspace(c[0,2],c[-1,2],len(c))
             d["c"], d["t"] = c, t; _B.append(city_river.lay(d, height) if city_river.viaduct_(d) else d)
     return _B
 

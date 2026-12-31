@@ -1,6 +1,6 @@
 """Guarded previews. Run py -3.14 scripts/city_preview47.py teatr roofs_north.
-Note 48 names write to output/renders. Use --baseline for controls under output/audit48.
-Legacy theatre and block names retain the before/after workflow of note 47.
+Named stills from notes 48 to 50 write to output/renders. Existing pre-v6 comparison controls stay in the audit directories.
+Legacy theatre and block names use the audit directory of note 47.
 Use --version LABEL for a fresh named comparison in the working directory.
 """
 import math
@@ -32,7 +32,8 @@ if 'bpy' in sys.modules or Path(sys.executable).stem.lower() == 'blender':
     import runpy
     import numpy as np
     sys.path.insert(0, str(Path(__file__).parent))
-    import city_cull
+    import city_cull, city_master50
+    city_master50.strip_runtime()
     original = city_cull.view
     subset = city_cull.subset
 
@@ -82,10 +83,14 @@ VIEWS = {
 
 def render(view, after):
     module, eye = VIEWS[view]
-    batch = 'audit49' if view.startswith(('zacheta','district_')) else 'audit48'
+    batch = 'audit50' if view.startswith('roads_') else 'audit49' if view.startswith(('zacheta','district_')) else 'audit48'
     name = view + ('_after' if after else '_before')
     if after and view in ('theatre', 'block'):
         name += '_v2'
+    master = ROOT/'output/Warsaw_city_v6.blend'
+    scene_path = master
+    if not master.exists():
+        raise FileNotFoundError(master)
     raw = OUT / (name + '_eye1.png')
     result = OUT / (name + '.png')
     if view in SHOTS:
@@ -96,8 +101,8 @@ def render(view, after):
         if not version.isalnum():
             raise ValueError('Use an alphanumeric version')
         cache = version
-        if after and batch == 'audit49' and version == 'final':
-            cache = 'clean' if view == 'zacheta' else 'aligned'
+        if after:
+            cache = 'v6_'+version
         name += '_'+cache
         raw = work / (name + '_raw.png')
         result = ROOT / 'output/renders' / ('Warsaw_'+view+'.png') if after else work/(view+'_before.png')
@@ -105,22 +110,23 @@ def render(view, after):
             result = work/(name+'.png')
     if result.exists():
         return
+    if not after:
+        raise RuntimeError('This baseline predates v6 and is unavailable. Use a fresh --version label for current stills.')
     if any((p.info['name'] or '').lower() == 'blender.exe' for p in psutil.process_iter(['name'])):
         raise RuntimeError('Another Blender is running')
     start = time.monotonic()
     if not raw.exists():
         log = ROOT/'output/logs'/(batch+'_prepare_' + name + '.log')
         cmd = [sys.executable, 'scripts/ram_guard.py', str(log),
-               BLENDER, '-b', str(ROOT/'output/t_city.blend'), '--python-exit-code', '1',
+               BLENDER, '-b', str(scene_path), '--python-exit-code', '1',
                '--python', 'scripts/city_preview47.py', '--', (raw.parent/name).as_posix(), '--shots',
                view if view in SHOTS else 'eye1', '--eye1', ','.join(map(str, eye)), '--size', '1920', '--real2',
                '--fog', '1', '--ao', '.9', '--aodist', '30', '--sun', 'auto']
-        if view in SHOTS and not after:
-            cmd.append('--base47')
-        elif after:
-            cmd.extend(['--try', module])
+
         if view in SHOTS:
-            scene = raw.with_suffix('.blend')
+            cache_dir = ROOT/'output/archive/view_cache'/batch
+            cache_dir.mkdir(exist_ok=True,parents=True)
+            scene = cache_dir / (raw.stem+'.blend')
             if not scene.exists():
                 subprocess.run(cmd+['--still-scene',str(scene)],check=True,cwd=ROOT)
             if not scene.exists():
@@ -151,5 +157,4 @@ if __name__ == '__main__':
             continue
         if view == '--baseline':
             continue
-        for after in (False, True):
-            render(view, after)
+        render(view, True)

@@ -1,6 +1,6 @@
 """Aerial stills of the whole city in daylight, one Blender run for all views (Blender 5.2).
 
-  blender -b output/Warsaw_city_v5.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--real2] [--fog .45] [--ao 0] [--aodist 12]
+  blender -b output/Warsaw_city_v6.blend --python-exit-code 1 --python scripts/city_aerials.py -- TAG [--shots palace,rondo] [--size 1600] [--samples 24] [--cars] [--real2] [--fog .45] [--ao 0] [--aodist 12]
 Applies the vector ground, Palace top and realism pass in memory. No vehicles unless --cars. Output output/renders/TAG_SHOT.png
 """
 import sys, time
@@ -11,6 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import city_flyover as F
 import city_ground_mat, city_palace_top, city_real, city_special, city_cull
 C, sc, opt = F.C, F.sc, F.opt
+import city_master50
+MASTER50 = '--master50' in C.argv
+if sc.get('master50'):
+    city_master50.strip_runtime()
 SHOTS = {  # position, aim, lens
     "north": ((300, 3600, 330), (250, 300, 50), 40), "east": ((3400, -300, 300), (400, 0, 40), 38), "south": ((500, -3300, 330), (150, 0, 50), 38), "west": ((-3400, 200, 330), (0, 0, 50), 38),      # skyline from four sides, for checking shapes
     "blue": ((560, 980, 105), (255, 1240, 38), 28), "scarp": ((1800, 1150, 105), (1080, 1230, -18), 28), "quay": ((1790, 1330, 45), (1330, 1690, -28), 26), "powisle": ((2650, -1250, 190), (1500, -1150, -10), 30),
@@ -70,7 +74,7 @@ if "--dumpwalls" in C.argv: import city_zones; city_zones.dump()
 if "--shapecheck" in C.argv: import city_shape_check; city_shape_check.cast(); sys.exit(0)
 w, sun = F.world(); ao = float(opt("--ao", 0)); comp = F.compositor(ao); sc.view_layers[0].eevee.ambient_occlusion_distance = float(opt("--aodist", 12))
 if REAL2: city_scans.sky(w, DAY[6], DAY[2])
-if (len(one) == 1 or BAKE) and one[0]: city_cull.view(*SHOTS[one[0]], path=ROUTE if FILM else [SHOTS[k][:2] for k in one] if BAKE else None)                      # a single view: leave out what it cannot see
+if not MASTER50 and (len(one) == 1 or BAKE) and one[0]: city_cull.view(*SHOTS[one[0]], path=ROUTE if FILM else [SHOTS[k][:2] for k in one] if BAKE else None)                      # a single view: leave out what it cannot see
 bpy.data.orphans_purge(do_recursive=True); F.KEYS.clear(); F.KEYS.update({0.: DAY, 1.: DAY})
 bpy.context.preferences.system.gl_texture_limit = "CLAMP_8192"; r = sc.render; r.engine = "BLENDER_EEVEE"; r.use_motion_blur = False; r.image_settings.file_format = "PNG"; r.resolution_percentage = 100; r.resolution_x = int(opt("--size", 1600)); r.resolution_y = r.resolution_x * 9 // 16
 sc.view_settings.view_transform = "Khronos PBR Neutral"; sc.view_settings.look = "None"; e = sc.eevee; e.taa_render_samples = int(opt("--samples", 24)); e.use_raytracing = True; e.ray_tracing_options.resolution_scale = "2"; e.shadow_pool_size = opt("--shadows", "256"); e.shadow_resolution_scale = .8; e.use_shadows = True
@@ -97,6 +101,9 @@ for k in opt("--shots", ",".join(SHOTS)).split(","):
     s = time.time(); p, a, lens = SHOTS[k]; cam.location = p; cam.data.clip_start = 20 if p[2] > 60 else .3; cam.rotation_euler = (Vector(a) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; sc.frame_set(1); F.light(0., 3., w, sun, comp, p)
     if cars: F.pose(cars, 3.)
     for q in ("thin", "ground"): comp.nodes[q].outputs[0].default_value *= float(opt("--fog", .45))
+    if MASTER50:
+        city_master50.save(plain)
+        sys.exit(0)
     if opt("--still-scene", ""):
         assert len(one) == 1
         bpy.ops.wm.save_as_mainfile(filepath=opt("--still-scene", ""), copy=True,
