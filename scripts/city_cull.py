@@ -37,7 +37,8 @@ def view(p, aim, lens, sensor=36., aspect=16 / 9, pad=300., path=None, keep=None
     def one(c, p, r, far, more, size): q = (c - p) @ r; d = -q[:, 2]; g = np.maximum(d, 0); w = pad + more; return (d > -w) & ((d < far) | (False if size is None else size > d * .0015)) & (abs(q[:, 0]) < tx * g + w) & (abs(q[:, 1]) < ty * g + w)
     for o in list(bpy.data.objects):
         if o.type != "MESH" or not len(o.data.vertices) or "prototype" in o.name or o.hide_render: continue
-        if o.name.startswith(("City |", "Real |", "Ground |")) and o.name != "City | ground" and len(o.data.vertices) > 5000:
+        # Long river triangles can intersect the frame even with centres far outside.
+        if o.name.startswith(("City |", "Real |", "Ground |")) and o.name not in ("City | ground", "City | water") and len(o.data.vertices) > 5000:
             old = o.data; new, a, b = subset(old, lambda c, size: sees(c, limit.get(o.name, 1e9), 0., None if high else size)); total += a; left += b; name = old.name; o.data = new
             if keep is not None: old.use_fake_user = True; keep.append((o, old))
             elif not old.users: bpy.data.meshes.remove(old)

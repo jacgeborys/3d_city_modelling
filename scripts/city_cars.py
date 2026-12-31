@@ -34,6 +34,9 @@ def still(cam, near=420., far=5200., film=False):
         if bpy.context.scene.get('paryska51'):
             import city_paryska51
             city_paryska51.traffic(Q)
+        if bpy.context.scene.get('crossings52'):
+            import city_crossings52
+            city_crossings52.traffic(Q)
     n = {}
     for k, q in Q.items():
         c = colours[rng.choice(8, len(q), p=p)] * rng.uniform(.9, 1.1, (len(q), 1)); d = np.min([np.linalg.norm(q[:, :3] - e, axis=1) for e in cam], 0)

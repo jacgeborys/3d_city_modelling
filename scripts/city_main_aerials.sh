@@ -1,7 +1,7 @@
 #!/bin/bash
 # Pictures in the photographic look: warm sun over the shoulder of each camera, deeper occlusion, camera finish (city_finish.py). Overwrites output/renders/Warsaw_VIEW.png.
-# bash scripts/city_main_aerials.sh [views... | all]      all: every view that has a picture; one already newer than output/Warsaw_city_v7.blend is skipped, so it can be started again. About 50 s a view.
-export SCENE=${SCENE:-D:/QGIS/flight_animation/output/Warsaw_city_v7.blend}
+# bash scripts/city_main_aerials.sh [views... | all]      all: every view that has a picture; one already newer than output/Warsaw_city_v8.blend is skipped, so it can be started again. About 50 s a view.
+export SCENE=${SCENE:-D:/QGIS/flight_animation/output/Warsaw_city_v8.blend}
 V=${@:-defilad palace centre overview castle powisle}; ALL=; [ "$V" = all ] && { ALL=1; V=$(ls output/renders/Warsaw_*.png | sed 's/.*Warsaw_//; s/\.png//'); }
 for v in $V; do
   [ -n "$ALL" ] && [ output/renders/Warsaw_$v.png -nt "$SCENE" ] && continue

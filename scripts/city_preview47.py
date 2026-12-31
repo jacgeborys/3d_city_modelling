@@ -1,5 +1,5 @@
 """Guarded previews. Run py -3.14 scripts/city_preview47.py teatr roofs_north.
-Named stills from notes 48 to 50 write to output/renders. Existing pre-v6 comparison controls stay in the audit directories.
+Named stills from notes 48 to 52 write to output/renders. Existing comparison controls stay in the audit directories.
 Legacy theatre and block names use the audit directory of note 47.
 Use --version LABEL for a fresh named comparison in the working directory.
 """
@@ -87,9 +87,11 @@ def render(view, after):
     name = view + ('_after' if after else '_before')
     if view.startswith('paryska'):
         batch = 'audit51'
+    if view in ('obozowa','gdanski_east','poniatowski_west'):
+        batch = 'audit52'
     if after and view in ('theatre', 'block'):
         name += '_v2'
-    master = ROOT/'output/Warsaw_city_v7.blend'
+    master = ROOT/'output/Warsaw_city_v8.blend'
     scene_path = master
     if not master.exists():
         raise FileNotFoundError(master)
@@ -104,7 +106,7 @@ def render(view, after):
             raise ValueError('Use an alphanumeric version')
         cache = version
         if after:
-            cache = 'v7_'+version
+            cache = 'v8_'+version
         name += '_'+cache
         raw = work / (name + '_raw.png')
         result = ROOT / 'output/renders' / ('Warsaw_'+view+'.png') if after else work/(view+'_before.png')
