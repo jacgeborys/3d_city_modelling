@@ -8,6 +8,7 @@ A local 14 ? 14 km Blender scene for Warsaw stills, with detailed central street
 - Each camera owns one `output/renders/Warsaw_NAME.png`. Use `--refresh NAME` for a changed view. Temporary Blender scenes are discarded automatically.
 - The old audits, scene archives and exports were removed. Code and notes are in Git. The master and local data are outside Git. Keep the 17 active diagnostic textures.
 - Run `py -3.14 -B scripts/city_review.py` to rank ordinary roofs and streets. Review `data/work/city/current/review.csv` against the actual scene before editing.
+- Wide views: the ground holes are fixed and cameras above 150 m have a new distant look ([note 53](docs/notes/53_distant_views.md)). Avoid `--all` until the user approves the look. Next idea offered: rebuild lumpy LiDAR roofs as clean decks, trial on the `district_se` block.
 - Next automate one 500 m area per batch, preserving hand models, survey geometry and bridge levels. See the sign-off for limits and acceptance tests. Defer small architecture and video.
 
 ## Working commands
